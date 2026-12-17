@@ -75,10 +75,16 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const nlDate=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("nl-NL",{weekday:"short",day:"numeric",month:"long",year:"numeric"})};
 const app=$("app"),dlg=$("dlg");
-const pubUrl=pad=>SB_URL+"/storage/v1/object/public/pdf/"+encodeURIComponent(pad);
+let TOKEN=null; /* gezet op de leerlingpagina */
+const fnUrl=pad=>SB_URL+"/functions/v1/bestand?t="+encodeURIComponent(TOKEN)+"&p="+encodeURIComponent(pad);
 const okUrl=u=>/^https:\/\//.test(u||"");
 const linkNaam=u=>{try{const h=new URL(u).hostname;return /spotify/.test(h)?"Spotify":/youtu/.test(h)?"YouTube":"Link"}catch(e){return "Link"}};
-const fileLink=(pad,url,t)=>url&&okUrl(url)?`<a class="chip" href="${esc(url)}" target="_blank" rel="noopener">${t||"Open"}</a>`:pad?`<a class="chip" href="${esc(pubUrl(pad))}" target="_blank" rel="noopener">${t||"Open"}</a>`:"";
+const fileLink=(pad,url,t)=>{
+  if(url&&okUrl(url))return `<a class="chip" href="${esc(url)}" target="_blank" rel="noopener">${t||"Open"}</a>`;
+  if(!pad)return "";
+  if(TOKEN)return `<a class="chip" href="${esc(fnUrl(pad))}" target="_blank" rel="noopener">${t||"Open"}</a>`;
+  return `<a class="chip" href="#" data-pad="${esc(pad)}">${t||"Open"}</a>`;
+};
 const songLink=u=>okUrl(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${linkNaam(u)}</a>`:"";
 const niceName=n=>n.replace(/\.[a-z0-9]+$/i,"").replace(/[_]+/g," ").trim();
 const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
@@ -88,6 +94,7 @@ const compact=s=>words(s).join("");
 
 /* =================== Leerlingpagina: #/l/<geheime link> =================== */
 async function leerlingPagina(token){
+  TOKEN=token;
   app.innerHTML=`<header><h1>Drumles</h1><span>Drumstudio 030</span></header><main class="wrap"><p class="mut">Laden…</p></main>`;
   const {data,error}=await sb.rpc("student_page",{p_token:token});
   const main=app.querySelector("main");
@@ -440,6 +447,15 @@ function shareDlg(){
   btn("Sluiten",()=>dlg.close());
   dlg.showModal();
 }
+
+/* Docent: bestand openen via tijdelijke, beveiligde link */
+document.addEventListener("click",async e=>{
+  const a=e.target.closest&&e.target.closest("[data-pad]");if(!a||TOKEN)return;
+  e.preventDefault();const w=window.open("","_blank");
+  const {data,error}=await sb.storage.from("pdf").createSignedUrl(a.dataset.pad,300);
+  if(error||!data){if(w)w.close();return alert("Openen mislukt: "+(error?.message||"onbekend"))}
+  if(w){w.opener=null;w.location=data.signedUrl}else location.href=data.signedUrl;
+});
 
 /* ---- Start ---- */
 sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_IN"&&!/^#\/l\//.test(location.hash)&&!st.students.length)docentStart()});
