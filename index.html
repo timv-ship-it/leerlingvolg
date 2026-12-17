@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#18181b,#f2f2f3);--mut:light-dark(#62626b,#a3a3ad);--line:light-dark(#e4e4e8,#2c2c31);--field:light-dark(#f3f3f5,#1c1c20);--red:#e0362a;--redsoft:light-dark(#fde7e5,#3a1714);--priv:light-dark(#fff4d6,#3a3012);--privline:light-dark(#d99a00,#e0b53a)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#18181b,#f2f2f3);--mut:light-dark(#62626b,#a3a3ad);--line:light-dark(#e4e4e8,#2c2c31);--field:light-dark(#f3f3f5,#1c1c20);--red:#e0362a;--redsoft:light-dark(#fde7e5,#3a1714);--priv:light-dark(#fff4d6,#3a3012);--privline:light-dark(#d99a00,#e0b53a);--ok:light-dark(#1f7a4d,#5fd39a)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Archivo,system-ui,sans-serif;line-height:1.1;margin:0}
@@ -16,15 +16,18 @@ button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 button{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;min-height:44px;background:var(--field);font-weight:600}
 button.pri{background:var(--red);color:#fff}
 button.sm{min-height:34px;padding:4px 12px;font-size:14px}
+button.x{min-height:34px;min-width:34px;padding:0;font-size:20px;line-height:1}
+button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+select{width:auto;max-width:100%}
 textarea{min-height:110px}
 a{color:var(--red)}
 .mut{color:var(--mut);font-size:14px}
 header{background:var(--red);color:#fff;padding:16px clamp(16px,4vw,40px);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 header h1{font-size:clamp(22px,4vw,32px)}
 header button{background:rgba(255,255,255,.2);color:#fff}
-.wrap{max-width:1100px;margin:0 auto;padding:20px clamp(16px,4vw,40px)}
+.wrap{max-width:1180px;margin:0 auto;padding:20px clamp(16px,4vw,40px)}
 .docent{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px}
 @media(max-width:760px){.docent{grid-template-columns:minmax(0,1fr)}}
 .stu{display:block;width:100%;text-align:left;margin-bottom:6px}
@@ -36,11 +39,22 @@ header button{background:rgba(255,255,255,.2);color:#fff}
 .les{border-left:3px solid var(--line);padding:4px 0 12px 14px;margin-left:4px}
 .priv{background:var(--priv);border:2px dashed var(--privline);border-radius:12px;padding:12px;margin-top:10px}
 .priv b{display:block;margin-bottom:6px}
-.chip{display:inline-block;background:var(--field);border-radius:99px;padding:6px 14px;font-size:15px;text-decoration:none;color:var(--ink);font-weight:600}
-dialog{border:0;border-radius:16px;padding:16px;width:min(700px,96vw);background:var(--bg);color:var(--ink)}
+.chip{display:inline-block;background:var(--field);border-radius:99px;padding:4px 12px;font-size:14px;text-decoration:none;color:var(--ink);font-weight:600;margin:2px 4px 2px 0;border:0}
+.chip.r{background:var(--red);color:#fff}
+.chip.on{background:var(--ink);color:var(--bg)}
+.item{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--mut);cursor:pointer}
+.drop.on{border-color:var(--red);color:var(--red)}
+.bar{height:10px;background:var(--field);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red)}
+dialog{border:0;border-radius:16px;padding:16px;width:min(760px,96vw);background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
+details summary{cursor:pointer;font-weight:600;padding:6px 0}
 .big{font-size:clamp(28px,5vw,44px)}
 .err{color:var(--red);font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:2px solid var(--line);margin:16px 0}
+.tabs button{background:transparent;border-radius:10px 10px 0 0}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
 </style>
 </head>
 <body>
@@ -53,140 +67,382 @@ const SB_URL="https://banwjigyuhifydxnbejy.supabase.co";
 const SB_KEY="sb_publishable_ujNBavFNSK3wsyVpRzAQXQ_ZT4ZP8St";
 const DOCENT_MAIL="timvermulst@gmail.com";
 const sb=supabase.createClient(SB_URL,SB_KEY);
+const CATS=["Fills","Grooves","Lezen","Oefeningen","Onafhankelijkheid","Stijl","Techniek","Warming-up"];
+const ST=[["vergrendeld","Vergrendeld"],["vrijgegeven","Vrijgegeven"],["bezig","Bezig"],["klaar","Klaar"]];
+const SONGST=[["wens","Wil ik spelen"],["bezig","Bezig"],["gedaan","Gedaan"]];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const nlDate=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("nl-NL",{weekday:"short",day:"numeric",month:"long",year:"numeric"})};
 const app=$("app"),dlg=$("dlg");
-let st={students:[],cur:null,tab:"les",lessons:[],msg:""};
+const pubUrl=pad=>SB_URL+"/storage/v1/object/public/pdf/"+encodeURIComponent(pad);
+const okUrl=u=>/^https:\/\//.test(u||"");
+const linkNaam=u=>{try{const h=new URL(u).hostname;return /spotify/.test(h)?"Spotify":/youtu/.test(h)?"YouTube":"Link"}catch(e){return "Link"}};
+const fileLink=(pad,url,t)=>url&&okUrl(url)?`<a class="chip" href="${esc(url)}" target="_blank" rel="noopener">${t||"Open"}</a>`:pad?`<a class="chip" href="${esc(pubUrl(pad))}" target="_blank" rel="noopener">${t||"Open"}</a>`:"";
+const songLink=u=>okUrl(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${linkNaam(u)}</a>`:"";
+const niceName=n=>n.replace(/\.[a-z0-9]+$/i,"").replace(/[_]+/g," ").trim();
+const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const STOP=new Set(["met","de","het","een","en","op","in","van","voor","naar","aan","is","bij","nog","ook","wat","dat","die","te"]);
+const words=s=>norm(s).split(/[^a-z0-9]+/).filter(w=>w&&!STOP.has(w));
+const compact=s=>words(s).join("");
 
-/* ---------- Leerlingpagina: #/l/<geheime link> ---------- */
+/* =================== Leerlingpagina: #/l/<geheime link> =================== */
 async function leerlingPagina(token){
   app.innerHTML=`<header><h1>Drumles</h1><span>Drumstudio 030</span></header><main class="wrap"><p class="mut">Laden…</p></main>`;
   const {data,error}=await sb.rpc("student_page",{p_token:token});
   const main=app.querySelector("main");
   if(error||!data){main.innerHTML=`<h2>Deze link werkt niet</h2><p>Vraag Tim om een nieuwe link.</p>`;return}
-  const ls=data.lessen||[];const l=ls[0];
+  const ls=data.lessen||[],l=ls[0],oef=data.oefeningen||[],nm=data.nummers||[];
+  const vrij=oef.filter(e=>e.status!=="vergrendeld"),dicht=oef.filter(e=>e.status==="vergrendeld");
+  const klaar=oef.filter(e=>e.status==="klaar").length;
+  const perCat=CATS.map(c=>{const a=oef.filter(e=>e.cat===c);return{c,a,k:a.filter(e=>e.status==="klaar").length,v:a.filter(e=>e.status!=="vergrendeld"),d:a.filter(e=>e.status==="vergrendeld")}}).filter(x=>x.a.length);
+  const stChip=s=>s==="klaar"?`<span class="chip on">Klaar</span>`:s==="bezig"?`<span class="chip r">Bezig</span>`:`<span class="chip">Vrijgegeven</span>`;
+  const bladOef=vrij.filter(e=>e.pad),bladNum=nm.filter(n=>n.blad_pad||n.blad_url);
   main.innerHTML=`<h2 class="big">Hoi ${esc(data.naam)}</h2><p class="mut">Jouw drumles bij Drumstudio 030</p>
   ${l&&l.volgende?`<div class="card hot"><div class="mut">Volgende les</div><h3 style="margin-top:4px">${esc(l.volgende)}</h3></div>`:""}
-  <div class="card"><h3 style="margin-bottom:10px">Alle lessen</h3>${ls.map(x=>`<div class="les"><b>${esc(nlDate(x.datum))}</b><div style="white-space:pre-wrap">${esc(x.notitie)}</div>${x.volgende?`<div class="mut">Volgende keer: ${esc(x.volgende)}</div>`:""}</div>`).join("")||`<p class="mut">Nog geen lessen.</p>`}</div>`;
+  <div class="card"><h3 style="margin-bottom:10px">Oefenen</h3>
+    ${oef.length?`<p class="mut">${klaar} van ${oef.length} oefeningen gehaald</p>`:""}
+    ${perCat.map(x=>`<div style="margin:12px 0"><div class="row" style="justify-content:space-between"><b>${esc(x.c)}</b><span class="mut">${x.k} van ${x.a.length}</span></div><div class="bar" role="img" aria-label="${esc(x.c)} ${x.k} van ${x.a.length}"><i style="width:${Math.round(100*x.k/x.a.length)}%"></i></div>
+      ${x.v.map(e=>`<div class="item"><div>${esc(e.naam)}</div><div class="row">${stChip(e.status)}${fileLink(e.pad,null,"Bestand")}</div></div>`).join("")}</div>`).join("")||`<p class="mut">Nog geen oefeningen.</p>`}
+    ${dicht.length?`<details style="margin-top:10px"><summary>🔒 Nog te ontgrendelen (${dicht.length})</summary>
+      <p class="mut">${data.aangevraagd?"Je hebt deze week al een oefening aangevraagd. Volgende week mag je weer.":"Je mag 1 keer per week een oefening aanvragen. Tim beslist of hij hem vrijgeeft."}</p>
+      ${perCat.filter(x=>x.d.length).map(x=>`<div style="margin-top:8px"><span class="mut">${esc(x.c)}</span>${x.d.map(e=>`<div class="item"><div>🔒 ${esc(e.naam)}</div><button class="sm" data-vraag="${esc(e.id)}" ${data.aangevraagd?"disabled":""}>Vraag vrij</button></div>`).join("")}</div>`).join("")}</details>`:""}</div>
+  <div class="card"><h3 style="margin-bottom:10px">Bladmuziek</h3><div class="grid2"><div><b>Oefeningen</b>${bladOef.map(e=>`<div class="item"><div>${esc(e.naam)}</div>${fileLink(e.pad,null,"Open")}</div>`).join("")||`<p class="mut">Nog niets.</p>`}</div>
+    <div><b>Nummers</b>${bladNum.map(n=>`<div class="item"><div>${esc(n.titel)}</div>${fileLink(n.blad_pad,n.blad_url,"Open")}</div>`).join("")||`<p class="mut">Nog niets.</p>`}</div></div></div>
+  <div class="grid2">${SONGST.map(([k,lab])=>`<div class="card"><h3 style="margin-bottom:6px">${lab}</h3>${nm.filter(n=>n.status===k).map(n=>`<div style="padding:4px 0">${esc(n.titel)} <span class="mut">${esc(n.artiest)}</span> ${n.aangedragen?`<span class="chip r">door jou</span>`:""} ${songLink(n.link)}</div>`).join("")||`<p class="mut">Leeg</p>`}</div>`).join("")}</div>
+  <form class="card hot" id="fSug"><h3>Nummer aandragen</h3><p class="mut">Welk nummer wil je leren spelen?</p><div class="grid2" style="margin-top:8px"><input name="t" placeholder="Titel" required maxlength="120" aria-label="Titel"><input name="a" placeholder="Artiest" maxlength="120" aria-label="Artiest"><input name="l" type="url" placeholder="Spotify of YouTube link (mag ook)" aria-label="Link"><button class="pri">Aandragen</button></div><p id="sm" class="mut"></p></form>
+  <div class="card"><h3 style="margin-bottom:10px">Alle lessen</h3>${ls.map(x=>`<div class="les"><b>${esc(nlDate(x.datum))}</b><div style="white-space:pre-wrap">${esc(x.notitie)}</div>${x.volgende?`<div class="mut">Volgende keer: ${esc(x.volgende)}</div>`:""}${(x.items||[]).map(i=>fileLink(i.pad,i.url,esc(i.titel))).join("")}</div>`).join("")||`<p class="mut">Nog geen lessen.</p>`}</div>`;
+  main.querySelectorAll("[data-vraag]").forEach(b=>b.onclick=async()=>{b.disabled=true;const {data:r}=await sb.rpc("request_exercise",{p_token:token,p_exercise:b.dataset.vraag});
+    if(r==="ok")leerlingPagina(token);else{b.textContent=r==="al_aangevraagd"?"Al aangevraagd":"Niet gelukt"}});
+  const f=$("fSug");f.onsubmit=async e=>{e.preventDefault();const {data:r}=await sb.rpc("suggest_song",{p_token:token,p_titel:f.elements.t.value,p_artiest:f.elements.a.value,p_link:f.elements.l.value});
+    if(r==="ok")leerlingPagina(token);else $("sm").textContent=r==="ongeldig"?"Dat lukt niet. Controleer de titel en de link (https).":"Dat lukt nu niet."};
 }
 
-/* ---------- Docent ---------- */
+/* =================== Docent =================== */
+let st={students:[],cur:null,tab:"les",lessons:[],songs:[],stat:{},exercises:[],sheets:[],requests:[],sel:[],cat:"Alle",folder:[]};
 async function docentStart(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session)return login();
   if((session.user.email||"").toLowerCase()!==DOCENT_MAIL)return login("Dit account heeft geen toegang.");
-  await laadLeerlingen();
+  await laadAlles();
 }
 function login(foutmelding){
   app.innerHTML=`<header><h1>Leerlingvolg</h1><span>Drumstudio 030</span></header><main class="wrap" style="max-width:480px"><h2>Inloggen</h2><p class="mut">Je krijgt een link in je mail. Geen wachtwoord nodig.</p>${foutmelding?`<p class="err">${esc(foutmelding)}</p>`:""}
   <form id="fLogin" class="row" style="margin-top:12px"><input type="email" name="e" value="${DOCENT_MAIL}" required aria-label="E-mail" style="flex:1"><button class="pri">Stuur link</button></form><p id="lm" class="mut"></p></main>`;
   $("fLogin").onsubmit=async e=>{e.preventDefault();$("lm").textContent="Even geduld…";
-    const {error}=await sb.auth.signInWithOtp({email:e.target.e.value.trim(),options:{emailRedirectTo:location.href.split("#")[0]}});
+    const {error}=await sb.auth.signInWithOtp({email:e.target.elements.e.value.trim(),options:{emailRedirectTo:location.href.split("#")[0]}});
     $("lm").textContent=error?"Mislukt: "+error.message:"Link verstuurd. Open je mail en klik op de link."};
 }
-async function laadLeerlingen(){
-  const {data,error}=await sb.from("students").select("*").eq("actief",true).order("naam");
-  if(error){app.innerHTML=`<main class="wrap"><p class="err">${esc(error.message)}</p></main>`;return}
-  st.students=data;if(!st.cur||!data.some(s=>s.id===st.cur))st.cur=data[0]?.id||null;
-  await laadLessen();
+async function laadAlles(){
+  const [s,e,sh,rq]=await Promise.all([
+    sb.from("students").select("*").eq("actief",true).order("naam"),
+    sb.from("exercises").select("*").order("cat").order("naam"),
+    sb.from("sheets").select("*").order("titel"),
+    sb.from("exercise_requests").select("*, students(naam), exercises(naam)").eq("afgehandeld",false).order("created_at")]);
+  const fout=s.error||e.error||sh.error||rq.error;
+  if(fout){app.innerHTML=`<main class="wrap"><p class="err">${esc(fout.message)}</p></main>`;return}
+  st.students=s.data;st.exercises=e.data;st.sheets=sh.data;st.requests=rq.data;
+  if(!st.cur||!st.students.some(x=>x.id===st.cur))st.cur=st.students[0]?.id||null;
+  await laadStudent();
 }
-async function laadLessen(){
-  st.lessons=[];
-  if(st.cur){const {data}=await sb.from("lessons").select("*, lesson_private(tekst)").eq("student_id",st.cur).order("datum",{ascending:false}).order("created_at",{ascending:false});st.lessons=data||[]}
+async function laadStudent(){
+  st.lessons=[];st.songs=[];st.stat={};
+  if(st.cur){
+    const [l,so,es]=await Promise.all([
+      sb.from("lessons").select("*, lesson_private(tekst), lesson_items(id, exercise_id, sheet_id)").eq("student_id",st.cur).order("datum",{ascending:false}).order("created_at",{ascending:false}),
+      sb.from("songs").select("*").eq("student_id",st.cur).order("created_at"),
+      sb.from("exercise_status").select("*").eq("student_id",st.cur)]);
+    st.lessons=l.data||[];st.songs=so.data||[];(es.data||[]).forEach(r=>st.stat[r.exercise_id]=r.status);
+  }
   renderDocent();
 }
 const cur=()=>st.students.find(s=>s.id===st.cur);
 const linkVan=s=>location.href.split("#")[0]+"#/l/"+s.token;
 const privTekst=l=>{const p=l.lesson_private;return (Array.isArray(p)?p[0]?.tekst:p?.tekst)||""};
+const sheetOf=id=>st.sheets.find(b=>b.id===id);
+const exOf=id=>st.exercises.find(e=>e.id===id);
+const stOf=id=>st.stat[id]||"vergrendeld";
 
 function renderDocent(){
   const s=cur();
   app.innerHTML=`<header><h1>Leerlingvolg</h1><button id="uit">Uitloggen</button></header>
   <main class="wrap docent"><aside><h2 style="font-size:18px;margin-bottom:8px">Leerlingen</h2>
-    ${st.students.map(x=>`<button class="stu" data-stu="${x.id}" aria-current="${x.id===st.cur}">${esc(x.naam)}</button>`).join("")}
+    ${st.students.map(x=>`<button class="stu" data-stu="${x.id}" aria-current="${x.id===st.cur}">${esc(x.naam)}${st.requests.some(r=>r.student_id===x.id)?` <span class="chip r">verzoek</span>`:""}</button>`).join("")}
     <form id="fNieuw" class="row" style="margin-top:10px"><input name="n" placeholder="Nieuwe leerling" aria-label="Naam nieuwe leerling"><button>Toevoegen</button></form></aside>
   <section>${s?docentLeerling(s):`<p class="mut">Voeg links een leerling toe om te beginnen.</p>`}</section></main>`;
   bindDocent();
 }
 function docentLeerling(s){
-  const vorige=st.lessons[0];
-  const tabs=[["les","Lessen"],["contact","Contact"]];
-  let body="";
-  if(st.tab==="contact"){
-    const f=(k,l,t)=>`<label>${l}<input name="${k}" type="${t}" value="${esc(s[k])}"></label>`;
-    body=`<form class="card" id="fCon"><h3>Contact en voorkeur</h3><div class="grid2" style="margin-top:10px">${f("leer_mail","Mail leerling","email")}${f("leer_tel","Telefoon leerling","tel")}${f("ouder_mail","Mail ouder","email")}${f("ouder_tel","Telefoon ouder","tel")}
-    <label>Ontvangen via<select name="kanaal">${[["whatsapp","WhatsApp"],["mail","Mail"],["beide","Allebei"]].map(([k,l])=>`<option value="${k}" ${s.kanaal===k?"selected":""}>${l}</option>`).join("")}</select></label></div>
-    <div class="row" style="margin-top:10px"><button class="pri">Opslaan</button><span id="cm" class="mut"></span></div></form>
-    <div class="card"><h3>Persoonlijke link</h3><p class="mut">Hiermee ziet ${esc(s.naam)} de eigen pagina, zonder inloggen. ${s.laatst_geopend?"Laatst geopend: "+esc(new Date(s.laatst_geopend).toLocaleString("nl-NL")):"Nog niet geopend."}</p><div class="row"><input readonly value="${esc(linkVan(s))}" style="flex:1" aria-label="Link"><button id="cpLink">Kopieer</button></div></div>
-    <div class="card"><button id="arch" class="sm">Leerling archiveren</button></div>`;
-  }else{
-    body=`${vorige&&vorige.volgende?`<div class="card hot"><div class="mut">Afgesproken bij de vorige les (${esc(nlDate(vorige.datum))})</div><h3 style="margin-top:4px">${esc(vorige.volgende)}</h3></div>`:""}
-    <form class="card" id="fLes"><h3>Les van vandaag</h3>
-      <div class="grid2" style="margin-top:10px"><label>Datum<input type="date" name="d" value="${today()}"></label><label>Volgende keer<input name="v" placeholder="Wat doen we volgende les?"></label></div>
-      <label style="display:block;margin-top:10px">Notitie (ziet de leerling)<textarea name="n" placeholder="Wat hebben we gedaan?"></textarea></label>
-      <div class="priv"><b>🔒 Privé: alleen jij ziet dit</b><textarea name="p" placeholder="Privénotitie. Komt nooit op de leerlingpagina of in een bericht." aria-label="Privénotitie" style="min-height:70px"></textarea></div>
-      <div class="row" style="margin-top:10px"><button class="pri">Opslaan</button><span id="lm" class="mut"></span></div></form>
-    <div class="card"><h3 style="margin-bottom:10px">Eerdere lessen</h3>${st.lessons.map(l=>`<div class="les"><b>${esc(nlDate(l.datum))}</b><div style="white-space:pre-wrap">${esc(l.notitie)}</div>${l.volgende?`<div class="mut">Volgende keer: ${esc(l.volgende)}</div>`:""}${privTekst(l)?`<div class="priv"><b>🔒 Privé</b><div style="white-space:pre-wrap">${esc(privTekst(l))}</div></div>`:""}<button class="sm" data-dell="${l.id}" style="margin-top:6px">Verwijderen</button></div>`).join("")||`<p class="mut">Nog geen lessen.</p>`}</div>`;
-  }
+  const aant=st.requests.filter(r=>r.student_id===s.id).length;
+  const tabs=[["les","Lessen"],["nummers","Nummers"],["oef","Oefeningen"+(aant?` (${aant})`:"")],["blad","Bladmuziek"],["contact","Contact"]];
+  const body={les:tLes,nummers:tNum,oef:tOef,blad:tBlad,contact:tContact}[st.tab](s);
   return `<div class="row" style="justify-content:space-between"><h2 class="big">${esc(s.naam)}</h2><button class="pri" id="share">Les delen</button></div>
-  <div class="row" role="tablist" style="margin:16px 0;border-bottom:2px solid var(--line)">${tabs.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${st.tab===k}" style="${st.tab===k?"background:var(--ink);color:var(--bg)":"background:transparent"}">${l}</button>`).join("")}</div>${body}`;
+  <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${st.tab===k}">${l}</button>`).join("")}</div>${body}`;
 }
+
+/* ---- Lessen ---- */
+function tLes(s){
+  const vorige=st.lessons[0];
+  return `${vorige&&vorige.volgende?`<div class="card hot"><div class="mut">Afgesproken bij de vorige les (${esc(nlDate(vorige.datum))})</div><h3 style="margin-top:4px">${esc(vorige.volgende)}</h3></div>`:""}
+  <form class="card" id="fLes"><h3>Les van vandaag</h3>
+    <div class="grid2" style="margin-top:10px"><label>Datum<input type="date" name="d" value="${today()}"></label><label>Volgende keer<input name="v" id="lesV" placeholder="Wat doen we volgende les?"></label></div>
+    <label style="display:block;margin-top:10px">Notitie (ziet de leerling)<textarea name="n" id="lesN" placeholder="Wat hebben we gedaan?"></textarea></label>
+    <div style="margin-top:8px"><span class="mut">Bladmuziek en oefeningen bij deze les</span><div id="selChips"></div><div id="sugChips"></div><button type="button" class="sm" id="zoekBlad">Zoek bladmuziek</button></div>
+    <div class="priv"><b>🔒 Privé: alleen jij ziet dit</b><textarea name="p" placeholder="Privénotitie. Komt nooit op de leerlingpagina of in een bericht." aria-label="Privénotitie" style="min-height:70px"></textarea></div>
+    <div class="row" style="margin-top:10px"><button class="pri">Opslaan</button><span id="lm" class="mut"></span></div></form>
+  <div class="card"><h3 style="margin-bottom:10px">Eerdere lessen</h3>${st.lessons.map(l=>`<div class="les"><b>${esc(nlDate(l.datum))}</b><div style="white-space:pre-wrap">${esc(l.notitie)}</div>${l.volgende?`<div class="mut">Volgende keer: ${esc(l.volgende)}</div>`:""}
+    ${(l.lesson_items||[]).map(i=>{const e=i.exercise_id&&exOf(i.exercise_id),b=i.sheet_id&&sheetOf(i.sheet_id);const t=e?e.naam:b?b.titel:"";return t?`<span class="chip">${esc(t)}</span>`:""}).join("")}
+    ${privTekst(l)?`<div class="priv"><b>🔒 Privé</b><div style="white-space:pre-wrap">${esc(privTekst(l))}</div></div>`:""}<div><button class="sm" data-dell="${l.id}" style="margin-top:6px">Verwijderen</button></div></div>`).join("")||`<p class="mut">Nog geen lessen.</p>`}</div>`;
+}
+function suggesties(text){
+  const tw=new Set(words(text)),tc=compact(text),uit=[];
+  const kand=[...st.exercises.map(e=>({type:"oefening",id:e.id,titel:e.naam})),...st.sheets.map(b=>({type:"bladmuziek",id:b.id,titel:b.titel}))];
+  kand.forEach(k=>{
+    if(st.sel.some(x=>x.type===k.type&&x.id===k.id))return;
+    const w=words(k.titel);if(!w.length)return;const c=w.join("");
+    let score=0;
+    if(c.length>=4&&tc.includes(c))score=100;
+    else{const o=w.filter(x=>tw.has(x)).length;if(o>=2&&o/w.length>=.6)score=o;else if(w.length===1&&o===1&&w[0].length>=5)score=1}
+    if(score)uit.push({...k,score});
+  });
+  return uit.sort((a,b)=>b.score-a.score).slice(0,6);
+}
+function refreshChips(){
+  const sc=$("selChips"),sg=$("sugChips");if(!sc)return;
+  sc.innerHTML=st.sel.map((x,i)=>`<button type="button" class="chip on" data-unsel="${i}" aria-label="Verwijder ${esc(x.titel)}">${esc(x.titel)} ×</button>`).join("");
+  const t=suggesties(($("lesN").value||"")+" "+($("lesV").value||""));
+  sg.innerHTML=t.length?`<span class="mut">Bedoel je: </span>`+t.map((x,i)=>`<button type="button" class="chip" data-sug="${i}">+ ${esc(x.titel)}</button>`).join(""):"";
+  sc.querySelectorAll("[data-unsel]").forEach(b=>b.onclick=()=>{st.sel.splice(+b.dataset.unsel,1);refreshChips()});
+  sg.querySelectorAll("[data-sug]").forEach(b=>b.onclick=()=>{const x=t[+b.dataset.sug];st.sel.push({type:x.type,id:x.id,titel:x.titel});refreshChips()});
+}
+
+/* ---- Nummers ---- */
+function tNum(s){
+  const so=st.songs;
+  return `<form class="card" id="fSong"><h3>Nummer toevoegen</h3><div class="grid2" style="margin-top:10px">
+    <input name="t" placeholder="Titel" required aria-label="Titel"><input name="a" placeholder="Artiest" aria-label="Artiest">
+    <input name="l" type="url" placeholder="Spotify of YouTube link (optioneel)" aria-label="Link"><select name="st" aria-label="Status">${SONGST.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select>
+    <button class="pri">Toevoegen</button></div></form>
+  <div class="grid2">${SONGST.map(([k,l])=>`<div class="card"><h3>${l} <span class="mut">${so.filter(x=>x.status===k).length}</span></h3>${so.filter(x=>x.status===k).map(songItem).join("")}</div>`).join("")}</div>`;
+}
+function songItem(x){
+  const b=sheetOf(x.sheet_id);
+  return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div>${esc(x.titel)}${x.aangedragen?` <span class="chip r">aangedragen</span>`:""}<div class="mut">${esc(x.artiest)}${x.link?` · ${songLink(x.link)}`:""}</div></div><button class="x" data-delsong="${x.id}" aria-label="Verwijder ${esc(x.titel)}">×</button></div>
+  <div class="row" style="margin-top:6px"><select data-song="${x.id}" aria-label="Status ${esc(x.titel)}">${SONGST.map(([a,l])=>`<option value="${a}" ${a===x.status?"selected":""}>${l}</option>`).join("")}</select>${b?`${fileLink(b.pad,b.url,"Bladmuziek")}<button class="sm" data-unsheet="${x.id}">Ontkoppel</button>`:`<button class="sm" data-addsheet="${x.id}">+ Bladmuziek</button>`}</div></div>`;
+}
+
+/* ---- Oefeningen ---- */
+function tOef(s){
+  const lijst=st.exercises.filter(e=>st.cat==="Alle"||e.cat===st.cat);
+  const klaar=st.exercises.filter(e=>stOf(e.id)==="klaar").length;
+  const perCat=CATS.map(c=>{const a=st.exercises.filter(e=>e.cat===c);return a.length?`<span class="chip">${esc(c)} ${a.filter(e=>stOf(e.id)==="klaar").length}/${a.length}</span>`:""}).join("");
+  const rq=st.requests.map(r=>`<div class="item"><div><b>${esc(r.students?.naam)}</b> vraagt <b>${esc(r.exercises?.naam)}</b> aan</div><div class="row"><button class="sm pri" data-geef="${r.id}">Geef vrij</button><button class="sm" data-nee="${r.id}">Niet nu</button></div></div>`).join("");
+  return `${rq?`<div class="card hot"><h3>Verzoeken</h3>${rq}</div>`:""}
+  <div class="card"><h3>Oefening toevoegen</h3><p class="mut">Sleep één of meer bestanden (PDF of foto van handgeschreven werk). Elk bestand wordt een oefening in de gekozen categorie.</p>
+    <div class="grid2" style="margin-top:8px"><select id="upCat" aria-label="Categorie">${CATS.map(c=>`<option>${c}</option>`).join("")}</select><label class="drop" id="dropEx">Sleep bestanden hier of <u>kies bestanden</u><input type="file" accept="application/pdf,image/*" multiple id="fileEx" hidden></label></div>
+    <form id="fOefNaam" class="row" style="margin-top:10px"><input name="n" placeholder="Of alleen een naam, zonder bestand" aria-label="Naam oefening" style="flex:1"><button>Toevoegen</button></form><p id="upm" class="mut"></p></div>
+  <div class="row" style="margin-bottom:8px">${["Alle",...CATS].map(c=>`<button class="chip ${st.cat===c?"on":""}" data-cat="${c}">${c}</button>`).join("")}</div>
+  <p class="mut">${esc(s.naam)} heeft ${klaar} van ${st.exercises.length} oefeningen klaar. ${perCat}</p>
+  <div class="card">${lijst.map(e=>`<div class="item"><div>${esc(e.naam)}<div class="mut">${esc(e.cat)}</div></div><div class="row">${e.pad?fileLink(e.pad,null,"Bestand"):`<span class="mut">geen bestand</span>`}<select data-ex="${e.id}" aria-label="Status ${esc(e.naam)}">${ST.map(([k,l])=>`<option value="${k}" ${stOf(e.id)===k?"selected":""}>${l}</option>`).join("")}</select><button class="x" data-delex="${e.id}" aria-label="Verwijder ${esc(e.naam)} voor iedereen">×</button></div></div>`).join("")||`<p class="mut">Geen oefeningen in deze categorie.</p>`}</div>`;
+}
+
+/* ---- Bladmuziek overzicht ---- */
+function tBlad(s){
+  const oef=st.exercises.filter(e=>stOf(e.id)!=="vergrendeld");
+  const met=st.songs.filter(x=>x.sheet_id),zonder=st.songs.filter(x=>!x.sheet_id);
+  return `<div class="card"><h3 style="margin-bottom:10px">Bladmuziek van ${esc(s.naam)}</h3><div class="grid2">
+    <div><b>Oefeningen</b>${oef.map(e=>`<div class="item"><div>${esc(e.naam)}<div class="mut">${esc(e.cat)} · ${esc(stOf(e.id))}</div></div>${e.pad?fileLink(e.pad,null,"Open"):`<span class="mut">geen bestand</span>`}</div>`).join("")||`<p class="mut">Nog geen vrijgegeven oefeningen.</p>`}</div>
+    <div><b>Nummers</b>${met.map(x=>{const b=sheetOf(x.sheet_id);return `<div class="item"><div>${esc(x.titel)}<div class="mut">${esc(x.artiest)}</div></div>${fileLink(b?.pad,b?.url,"Open")}</div>`}).join("")}${zonder.map(x=>`<div class="item"><div>${esc(x.titel)}<div class="mut">${esc(x.artiest)} · nog geen bladmuziek</div></div><button class="sm" data-addsheet="${x.id}">+ Bladmuziek</button></div>`).join("")||(met.length?"":`<p class="mut">Nog geen nummers.</p>`)}</div></div></div>
+  <div class="card"><h3>Bibliotheek</h3><p class="mut">Alles wat je ooit hebt gekoppeld. Nieuwe bladmuziek koppel je bij een nummer of een les; hier hoef je niets vooraf te uploaden.</p>
+    <input id="zoek" placeholder="Zoek in bibliotheek" aria-label="Zoek in bibliotheek" style="margin:8px 0"><div id="bibList">${bibRows("")}</div></div>`;
+}
+function bibRows(q){
+  const l=st.sheets.filter(b=>norm(b.titel).includes(norm(q)));
+  return l.map(b=>`<div class="item"><div>${esc(b.titel)}</div><div class="row">${fileLink(b.pad,b.url,"Open")}<button class="x" data-delsheet="${b.id}" aria-label="Verwijder ${esc(b.titel)}">×</button></div></div>`).join("")||`<p class="mut">${st.sheets.length?"Niets gevonden.":"Nog leeg."}</p>`;
+}
+
+/* ---- Contact ---- */
+function tContact(s){
+  const f=(k,l,t)=>`<label>${l}<input name="${k}" type="${t}" value="${esc(s[k])}"></label>`;
+  return `<form class="card" id="fCon"><h3>Contact en voorkeur</h3><div class="grid2" style="margin-top:10px">${f("leer_mail","Mail leerling","email")}${f("leer_tel","Telefoon leerling","tel")}${f("ouder_mail","Mail ouder","email")}${f("ouder_tel","Telefoon ouder","tel")}
+  <label>Ontvangen via<select name="kanaal">${[["whatsapp","WhatsApp"],["mail","Mail"],["beide","Allebei"]].map(([k,l])=>`<option value="${k}" ${s.kanaal===k?"selected":""}>${l}</option>`).join("")}</select></label></div>
+  <div class="row" style="margin-top:10px"><button class="pri">Opslaan</button><span id="cm" class="mut"></span></div></form>
+  <div class="card"><h3>Persoonlijke link</h3><p class="mut">Hiermee ziet ${esc(s.naam)} de eigen pagina, zonder inloggen. ${s.laatst_geopend?"Laatst geopend: "+esc(new Date(s.laatst_geopend).toLocaleString("nl-NL")):"Nog niet geopend."}</p><div class="row"><input readonly value="${esc(linkVan(s))}" style="flex:1" aria-label="Link"><button id="cpLink">Kopieer</button></div></div>
+  <div class="card"><button id="arch" class="sm">Leerling archiveren</button></div>`;
+}
+
+/* ---- Uploaden ---- */
+const extOf=f=>{const m=/\.([a-z0-9]+)$/i.exec(f.name);return m?"."+m[1].toLowerCase():".pdf"};
+async function uploadFile(f){
+  const pad=crypto.randomUUID()+extOf(f);
+  const {error}=await sb.storage.from("pdf").upload(pad,f,{contentType:f.type||"application/pdf"});
+  if(error)throw error;return pad;
+}
+async function voegOefeningenToe(files,cat,meld){
+  const lijst=[...files].filter(f=>/\.(pdf|jpe?g|png|webp)$/i.test(f.name));
+  let n=0;
+  for(const f of lijst){
+    try{meld(`Uploaden ${n+1} van ${lijst.length}: ${f.name}`);const pad=await uploadFile(f);
+      const {error}=await sb.from("exercises").insert({naam:niceName(f.name),cat,pad});if(error)throw error;n++}
+    catch(e){meld("Mislukt bij "+f.name+": "+e.message);return n}
+  }
+  meld(n+" toegevoegd");return n;
+}
+
+/* ---- Dialoog: bladmuziek zoeken, uploaden of link ---- */
+function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open("llv-docent",1);r.onupgradeneeded=()=>r.result.createObjectStore("h");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
+async function idbGet(k){const d=await idbOpen();if(!d)return null;return new Promise(res=>{const q=d.transaction("h").objectStore("h").get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})}
+async function idbPut(k,v){const d=await idbOpen();if(!d)return;try{d.transaction("h","readwrite").objectStore("h").put(v,k)}catch(e){}}
+async function walk(dir,pre,out){for await(const [name,h] of dir.entries()){if(h.kind==="directory")await walk(h,pre+name+"/",out);else if(/\.pdf$/i.test(name))out.push({name,handle:h})}}
+async function laadMap(){
+  if(!window.showDirectoryPicker)return false;
+  let h=await idbGet("map");
+  if(h){try{if((await h.queryPermission({mode:"read"}))!=="granted"&&(await h.requestPermission({mode:"read"}))!=="granted")h=null}catch(e){h=null}}
+  if(!h){h=await window.showDirectoryPicker({id:"bladmuziek",mode:"read"});await idbPut("map",h)}
+  const out=[];await walk(h,"",out);st.folder=out;return true;
+}
+function sheetDlg(startQuery,onPick){
+  const d=dlg;
+  d.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Bladmuziek koppelen</h3><button id="x">Sluiten</button></div>
+  <p class="mut" style="margin-top:12px">Vanaf je computer</p><label class="drop" id="sDrop">Sleep een PDF hier of <u>kies een bestand</u><input type="file" accept="application/pdf,image/*" id="sFile" hidden></label>
+  <p class="mut" style="margin-top:14px">Uit je bibliotheek of bladmuziekmap</p><input id="sQ" value="${esc(startQuery||"")}" aria-label="Zoek bladmuziek">
+  <div id="sRes"></div><div class="row"><button id="sDir" class="sm">${st.folder.length?`Andere map kiezen (${st.folder.length} PDF's)`:"Koppel bladmuziekmap"}</button><input type="file" id="sDirIn" webkitdirectory multiple hidden><span id="sMsg" class="mut"></span></div>
+  <p class="mut" style="margin-top:14px">Of een link (Drive, Dropbox)</p><form id="sLink" class="row"><input name="u" type="url" placeholder="https://" aria-label="Link" style="flex:1"><button class="pri">Koppel link</button></form>`;
+  const msg=t=>$("sMsg").textContent=t;
+  const klaar=b=>{d.close();onPick(b)};
+  const maakSheet=async(titel,pad,url)=>{const {data,error}=await sb.from("sheets").insert({titel,pad:pad||null,url:url||null}).select().single();if(error){msg("Mislukt: "+error.message);return}st.sheets.push(data);klaar(data)};
+  const vanBestand=async f=>{if(!f)return;msg("Uploaden…");try{const pad=await uploadFile(f);await maakSheet(niceName(f.name),pad)}catch(e){msg("Mislukt: "+e.message)}};
+  const zoek=()=>{
+    const t=norm($("sQ").value);
+    const lib=st.sheets.filter(b=>norm(b.titel).includes(t)).map(b=>({n:b.titel,sub:"bibliotheek",go:()=>klaar(b)}));
+    const map=st.folder.filter(f=>norm(f.name).includes(t)&&!st.sheets.some(b=>norm(b.titel)===norm(niceName(f.name)))).map(f=>({n:f.name,sub:"uit je map, wordt geüpload",go:async()=>{msg("Uploaden…");try{const file=await f.handle.getFile();await vanBestand(file)}catch(e){msg("Mislukt: "+e.message)}}}));
+    const alles=[...lib,...map].slice(0,8);
+    $("sRes").innerHTML=alles.map((r,i)=>`<div class="item"><div>${esc(r.n)}<div class="mut">${r.sub}</div></div><button data-i="${i}">Koppel</button></div>`).join("")||`<p class="mut">Niets gevonden.</p>`;
+    $("sRes").querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>alles[+b.dataset.i].go());
+  };
+  $("sQ").oninput=zoek;zoek();
+  const z=$("sDrop"),f=$("sFile");
+  f.onchange=()=>vanBestand(f.files[0]);
+  z.ondragover=e=>{e.preventDefault();z.classList.add("on")};z.ondragleave=()=>z.classList.remove("on");
+  z.ondrop=e=>{e.preventDefault();z.classList.remove("on");vanBestand(e.dataTransfer.files[0])};
+  $("sDir").onclick=async()=>{
+    try{if(await laadMap()){msg("");$("sDir").textContent=`Andere map kiezen (${st.folder.length} PDF's)`;zoek();return}}catch(e){if(e.name==="AbortError")return}
+    $("sDirIn").click();
+  };
+  $("sDirIn").onchange=e=>{st.folder=[...e.target.files].filter(x=>/\.pdf$/i.test(x.name)).map(x=>({name:x.name,handle:{getFile:async()=>x}}));$("sDir").textContent=`Andere map kiezen (${st.folder.length} PDF's)`;zoek()};
+  $("sLink").onsubmit=e=>{e.preventDefault();const u=e.target.elements.u.value.trim();if(!okUrl(u))return msg("Gebruik een link die met https:// begint");maakSheet(startQuery||"Bladmuziek",null,u)};
+  $("x").onclick=()=>d.close();
+  d.showModal();
+}
+
+/* ---- Binden ---- */
 function bindDocent(){
   const q=s=>document.querySelectorAll(s);const s=cur();
   $("uit").onclick=async()=>{await sb.auth.signOut();login()};
-  q("[data-stu]").forEach(b=>b.onclick=async()=>{st.cur=b.dataset.stu;st.tab="les";await laadLessen()});
+  q("[data-stu]").forEach(b=>b.onclick=async()=>{st.cur=b.dataset.stu;st.sel=[];await laadStudent()});
   q("[data-tab]").forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;renderDocent()});
-  $("fNieuw").onsubmit=async e=>{e.preventDefault();const n=e.target.n.value.trim();if(!n)return;
+  $("fNieuw").onsubmit=async e=>{e.preventDefault();const n=e.target.elements.n.value.trim();if(!n)return;
     const {data,error}=await sb.from("students").insert({naam:n}).select().single();
-    if(error)return alert(error.message);st.cur=data.id;st.tab="contact";await laadLeerlingen()};
+    if(error)return alert(error.message);st.cur=data.id;st.tab="contact";await laadAlles()};
   if(!s)return;
   $("share").onclick=shareDlg;
-  const fl=$("fLes");if(fl)fl.onsubmit=async e=>{e.preventDefault();
-    const n=fl.n.value.trim(),v=fl.v.value.trim(),p=fl.p.value.trim();if(!n&&!v&&!p)return;
-    $("lm").textContent="Opslaan…";
-    const {data,error}=await sb.from("lessons").insert({student_id:s.id,datum:fl.d.value||today(),notitie:n,volgende:v}).select().single();
-    if(error)return $("lm").textContent="Mislukt: "+error.message;
-    if(p){const r=await sb.from("lesson_private").insert({lesson_id:data.id,tekst:p});if(r.error)alert("Les is opgeslagen, maar de privénotitie niet: "+r.error.message)}
-    await laadLessen()};
+  /* lessen */
+  const fl=$("fLes");if(fl){
+    refreshChips();$("lesN").oninput=refreshChips;$("lesV").oninput=refreshChips;
+    $("zoekBlad").onclick=()=>sheetDlg("",b=>{st.sel.push({type:"bladmuziek",id:b.id,titel:b.titel});refreshChips()});
+    fl.onsubmit=async e=>{e.preventDefault();
+      const el=fl.elements,n=el.n.value.trim(),v=el.v.value.trim(),p=el.p.value.trim();if(!n&&!v&&!p&&!st.sel.length)return;
+      $("lm").textContent="Opslaan…";
+      const {data,error}=await sb.from("lessons").insert({student_id:s.id,datum:el.d.value||today(),notitie:n,volgende:v}).select().single();
+      if(error)return $("lm").textContent="Mislukt: "+error.message;
+      if(p){const r=await sb.from("lesson_private").insert({lesson_id:data.id,tekst:p});if(r.error)alert("Les is opgeslagen, maar de privénotitie niet: "+r.error.message)}
+      if(st.sel.length){const r=await sb.from("lesson_items").insert(st.sel.map(x=>x.type==="oefening"?{lesson_id:data.id,exercise_id:x.id}:{lesson_id:data.id,sheet_id:x.id}));if(r.error)alert("Les is opgeslagen, maar de koppelingen niet: "+r.error.message)}
+      st.sel=[];await laadStudent()};
+  }
   q("[data-dell]").forEach(b=>b.onclick=async()=>{if(b.textContent!=="Zeker? Dit kan niet terug"){b.textContent="Zeker? Dit kan niet terug";setTimeout(()=>{if(b.isConnected)b.textContent="Verwijderen"},4000);return}
-    const {error}=await sb.from("lessons").delete().eq("id",b.dataset.dell);if(error)return alert(error.message);await laadLessen()});
+    const {error}=await sb.from("lessons").delete().eq("id",b.dataset.dell);if(error)return alert(error.message);await laadStudent()});
+  /* nummers */
+  const fso=$("fSong");if(fso)fso.onsubmit=async e=>{e.preventDefault();const l=fso.elements.l.value.trim();
+    if(l&&!okUrl(l))return alert("Gebruik een link die met https:// begint");
+    const {error}=await sb.from("songs").insert({student_id:s.id,titel:fso.elements.t.value.trim(),artiest:fso.elements.a.value.trim(),link:l||null,status:fso.elements.st.value});
+    if(error)return alert(error.message);await laadStudent()};
+  q("[data-song]").forEach(x=>x.onchange=async()=>{const {error}=await sb.from("songs").update({status:x.value,aangedragen:false}).eq("id",x.dataset.song);if(error)alert(error.message);await laadStudent()});
+  q("[data-delsong]").forEach(b=>b.onclick=async()=>{if(b.textContent!=="Zeker?"){b.textContent="Zeker?";b.style.width="auto";setTimeout(()=>{if(b.isConnected){b.textContent="×";b.style.width=""}},3000);return}
+    const {error}=await sb.from("songs").delete().eq("id",b.dataset.delsong);if(error)alert(error.message);await laadStudent()});
+  q("[data-unsheet]").forEach(b=>b.onclick=async()=>{await sb.from("songs").update({sheet_id:null}).eq("id",b.dataset.unsheet);await laadStudent()});
+  q("[data-addsheet]").forEach(b=>b.onclick=()=>{const so=st.songs.find(y=>y.id===b.dataset.addsheet);
+    sheetDlg(so.titel,async sh=>{const {error}=await sb.from("songs").update({sheet_id:sh.id}).eq("id",so.id);if(error)alert(error.message);await laadStudent()})});
+  /* oefeningen */
+  q("[data-cat]").forEach(b=>b.onclick=()=>{st.cat=b.dataset.cat;renderDocent()});
+  q("[data-ex]").forEach(x=>x.onchange=async()=>{
+    const r=x.value==="vergrendeld"?await sb.from("exercise_status").delete().eq("student_id",s.id).eq("exercise_id",x.dataset.ex)
+      :await sb.from("exercise_status").upsert({student_id:s.id,exercise_id:x.dataset.ex,status:x.value,updated_at:new Date().toISOString()});
+    if(r.error)alert(r.error.message);await laadStudent()});
+  q("[data-delex]").forEach(b=>b.onclick=async()=>{if(b.textContent!=="Zeker?"){b.textContent="Zeker?";b.style.width="auto";setTimeout(()=>{if(b.isConnected){b.textContent="×";b.style.width=""}},3000);return}
+    const e=exOf(b.dataset.delex);const {error}=await sb.from("exercises").delete().eq("id",b.dataset.delex);if(error)return alert(error.message);
+    if(e?.pad)await sb.storage.from("pdf").remove([e.pad]);await laadAlles()});
+  const zEx=$("dropEx");if(zEx){
+    const run=async files=>{const n=await voegOefeningenToe(files,$("upCat").value,t=>$("upm").textContent=t);if(n)await laadAlles()};
+    $("fileEx").onchange=e=>run(e.target.files);
+    zEx.ondragover=e=>{e.preventDefault();zEx.classList.add("on")};zEx.ondragleave=()=>zEx.classList.remove("on");
+    zEx.ondrop=e=>{e.preventDefault();zEx.classList.remove("on");run(e.dataTransfer.files)};
+    $("fOefNaam").onsubmit=async e=>{e.preventDefault();const n=e.target.elements.n.value.trim();if(!n)return;
+      const {error}=await sb.from("exercises").insert({naam:n,cat:$("upCat").value});if(error)return alert(error.message);await laadAlles()};
+  }
+  const afhandel=async(id,geef)=>{const r=st.requests.find(x=>x.id===id);if(!r)return;
+    if(geef){const e=await sb.from("exercise_status").upsert({student_id:r.student_id,exercise_id:r.exercise_id,status:"vrijgegeven",updated_at:new Date().toISOString()});if(e.error)return alert(e.error.message)}
+    const e2=await sb.from("exercise_requests").update({afgehandeld:true}).eq("id",id);if(e2.error)return alert(e2.error.message);await laadAlles()};
+  q("[data-geef]").forEach(b=>b.onclick=()=>afhandel(b.dataset.geef,true));
+  q("[data-nee]").forEach(b=>b.onclick=()=>afhandel(b.dataset.nee,false));
+  /* bibliotheek */
+  const zk=$("zoek");if(zk)zk.oninput=()=>{$("bibList").innerHTML=bibRows(zk.value);bindBib()};
+  bindBib();
+  /* contact */
   const fc=$("fCon");if(fc)fc.onsubmit=async e=>{e.preventDefault();
-    const upd={};["leer_mail","leer_tel","ouder_mail","ouder_tel","kanaal"].forEach(k=>upd[k]=fc[k].value.trim()||(k==="kanaal"?"whatsapp":null));
+    const upd={};["leer_mail","leer_tel","ouder_mail","ouder_tel","kanaal"].forEach(k=>upd[k]=fc.elements[k].value.trim()||(k==="kanaal"?"whatsapp":null));
     const {error}=await sb.from("students").update(upd).eq("id",s.id);$("cm").textContent=error?"Mislukt: "+error.message:"Opgeslagen";
     if(!error)Object.assign(s,upd)};
   const cp=$("cpLink");if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(linkVan(s));cp.textContent="Gekopieerd"}catch(e){cp.textContent="Kopieer zelf"}};
   const ar=$("arch");if(ar)ar.onclick=async()=>{if(ar.textContent!=="Zeker?"){ar.textContent="Zeker?";return}
-    await sb.from("students").update({actief:false}).eq("id",s.id);st.cur=null;await laadLeerlingen()};
+    await sb.from("students").update({actief:false}).eq("id",s.id);st.cur=null;await laadAlles()};
 }
+function bindBib(){
+  document.querySelectorAll("[data-delsheet]").forEach(b=>b.onclick=async()=>{if(b.textContent!=="Zeker?"){b.textContent="Zeker?";b.style.width="auto";setTimeout(()=>{if(b.isConnected){b.textContent="×";b.style.width=""}},3000);return}
+    const sh=sheetOf(b.dataset.delsheet);const {error}=await sb.from("sheets").delete().eq("id",b.dataset.delsheet);if(error)return alert(error.message);
+    if(sh?.pad)await sb.storage.from("pdf").remove([sh.pad]);await laadAlles()});
+}
+
+/* ---- Delen ---- */
 function bericht(s){
   const l=st.lessons[0];
   let t=`Ha ${s.naam},\n\n`;
   if(l&&l.notitie)t+=`Vandaag: ${l.notitie}\n`;
   if(l&&l.volgende)t+=`Volgende keer: ${l.volgende}\n`;
-  t+=`\nAlle lessen en wat je moet oefenen staan op je eigen pagina:\n${linkVan(s)}\n\nGroet Tim`;
+  t+=`\nAlle lessen, oefeningen en bladmuziek staan op je eigen pagina:\n${linkVan(s)}\n\nGroet Tim`;
   return t; /* privénotitie zit hier nooit in */
 }
 function shareDlg(){
-  const s=cur();const t=bericht(s);const e=encodeURIComponent(t);
+  const s=cur();const t=bericht(s);
   const tel=n=>String(n||"").replace(/\D/g,"").replace(/^0/,"31");
-  const wa=n=>`https://wa.me/${tel(n)}?text=${e}`;
   const mails=[s.leer_mail,s.ouder_mail].filter(Boolean).join(",");
-  const kan=s.kanaal;const wil=k=>kan===k||kan==="beide";
-  dlg.innerHTML=`<h3>Les delen met ${esc(s.naam)}</h3><p class="mut">Voorkeur: ${kan==="mail"?"mail":kan==="beide"?"allebei":"WhatsApp"}. Je kunt de tekst hier nog aanpassen, maar de links hieronder gebruiken de tekst zoals getoond bij openen.</p>
+  const kan=s.kanaal;
+  dlg.innerHTML=`<h3>Les delen met ${esc(s.naam)}</h3><p class="mut">Voorkeur: ${kan==="mail"?"mail":kan==="beide"?"allebei":"WhatsApp"}. Pas de tekst gerust aan; de knoppen gebruiken de tekst zoals hij hier staat op het moment van klikken.</p>
   <textarea id="msg" style="min-height:200px;margin:10px 0">${esc(t)}</textarea>
-  <div class="row">${s.leer_tel?`<a class="chip" href="${wa(s.leer_tel)}" target="_blank" rel="noopener">WhatsApp leerling</a>`:""}${s.ouder_tel?`<a class="chip" href="${wa(s.ouder_tel)}" target="_blank" rel="noopener">WhatsApp ouder</a>`:""}${!s.leer_tel&&!s.ouder_tel&&wil("whatsapp")?`<a class="chip" href="${wa("")}" target="_blank" rel="noopener">WhatsApp (kies contact)</a>`:""}
-  ${mails?`<a class="chip" href="mailto:${esc(mails)}?subject=${encodeURIComponent("Drumles "+s.naam)}&body=${e}">Mail naar ${esc(mails)}</a>`:""}
-  <button id="cp">Kopieer tekst</button><button id="x">Sluiten</button></div>
-  <p class="mut" style="margin-top:8px">Vul telefoon en mail in bij Contact.</p>`;
-  $("x").onclick=()=>dlg.close();
-  $("cp").onclick=async ev=>{try{await navigator.clipboard.writeText($("msg").value);ev.target.textContent="Gekopieerd"}catch(err){ev.target.textContent="Selecteer en kopieer zelf"}};
+  <div class="row" id="shBtns"></div><p class="mut" style="margin-top:8px">Vul telefoon en mail in bij Contact.</p>`;
+  const huidig=()=>encodeURIComponent($("msg").value);
+  const btn=(txt,fn)=>{const b=document.createElement("button");b.textContent=txt;b.onclick=()=>fn(b);$("shBtns").appendChild(b)};
+  const open=u=>window.open(u,"_blank","noopener");
+  if(s.leer_tel)btn("WhatsApp leerling",()=>open(`https://wa.me/${tel(s.leer_tel)}?text=${huidig()}`));
+  if(s.ouder_tel)btn("WhatsApp ouder",()=>open(`https://wa.me/${tel(s.ouder_tel)}?text=${huidig()}`));
+  if(!s.leer_tel&&!s.ouder_tel)btn("WhatsApp (kies contact)",()=>open(`https://wa.me/?text=${huidig()}`));
+  btn(mails?"Mail naar "+mails:"Mail",()=>{location.href=`mailto:${mails}?subject=${encodeURIComponent("Drumles "+s.naam)}&body=${huidig()}`});
+  btn("Kopieer tekst",async b=>{try{await navigator.clipboard.writeText($("msg").value);b.textContent="Gekopieerd"}catch(e){b.textContent="Selecteer en kopieer zelf"}});
+  btn("Sluiten",()=>dlg.close());
   dlg.showModal();
 }
 
-/* ---------- Start ---------- */
-sb.auth.onAuthStateChange((ev)=>{if(ev==="SIGNED_IN"&&!/^#\/l\//.test(location.hash)&&!st.students.length)docentStart()});
+/* ---- Start ---- */
+sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_IN"&&!/^#\/l\//.test(location.hash)&&!st.students.length)docentStart()});
 window.addEventListener("hashchange",()=>location.reload());
 const m=location.hash.match(/^#\/l\/([A-Za-z0-9]{20,})$/);
 if(m)leerlingPagina(m[1]);else docentStart();
