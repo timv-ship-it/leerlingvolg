@@ -187,6 +187,7 @@ function shareDlg(){
 
 /* ---------- Start ---------- */
 sb.auth.onAuthStateChange((ev)=>{if(ev==="SIGNED_IN"&&!/^#\/l\//.test(location.hash)&&!st.students.length)docentStart()});
+window.addEventListener("hashchange",()=>location.reload());
 const m=location.hash.match(/^#\/l\/([A-Za-z0-9]{20,})$/);
 if(m)leerlingPagina(m[1]);else docentStart();
 }
