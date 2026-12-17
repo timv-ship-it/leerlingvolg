@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Drumles Drumstudio 030</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#18181b,#f2f2f3);--mut:light-dark(#62626b,#a3a3ad);--line:light-dark(#e4e4e8,#2c2c31);--field:light-dark(#f3f3f5,#1c1c20);--red:#e0362a;--redsoft:light-dark(#fde7e5,#3a1714);--priv:light-dark(#fff4d6,#3a3012);--privline:light-dark(#d99a00,#e0b53a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;min-height:44px;background:var(--field);font-weight:600}
+button.pri{background:var(--red);color:#fff}
+button.sm{min-height:34px;padding:4px 12px;font-size:14px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{min-height:110px}
+a{color:var(--red)}
+.mut{color:var(--mut);font-size:14px}
+header{background:var(--red);color:#fff;padding:16px clamp(16px,4vw,40px);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(22px,4vw,32px)}
+header button{background:rgba(255,255,255,.2);color:#fff}
+.wrap{max-width:1100px;margin:0 auto;padding:20px clamp(16px,4vw,40px)}
+.docent{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px}
+@media(max-width:760px){.docent{grid-template-columns:minmax(0,1fr)}}
+.stu{display:block;width:100%;text-align:left;margin-bottom:6px}
+.stu[aria-current=true]{background:var(--ink);color:var(--bg)}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.hot{background:var(--redsoft);border-color:transparent}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.les{border-left:3px solid var(--line);padding:4px 0 12px 14px;margin-left:4px}
+.priv{background:var(--priv);border:2px dashed var(--privline);border-radius:12px;padding:12px;margin-top:10px}
+.priv b{display:block;margin-bottom:6px}
+.chip{display:inline-block;background:var(--field);border-radius:99px;padding:6px 14px;font-size:15px;text-decoration:none;color:var(--ink);font-weight:600}
+dialog{border:0;border-radius:16px;padding:16px;width:min(700px,96vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.big{font-size:clamp(28px,5vw,44px)}
+.err{color:var(--red);font-weight:600}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="dlg"></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+{
+const SB_URL="https://banwjigyuhifydxnbejy.supabase.co";
+const SB_KEY="sb_publishable_ujNBavFNSK3wsyVpRzAQXQ_ZT4ZP8St";
+const DOCENT_MAIL="timvermulst@gmail.com";
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const nlDate=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("nl-NL",{weekday:"short",day:"numeric",month:"long",year:"numeric"})};
+const app=$("app"),dlg=$("dlg");
+let st={students:[],cur:null,tab:"les",lessons:[],msg:""};
+
+/* ---------- Leerlingpagina: #/l/<geheime link> ---------- */
+async function leerlingPagina(token){
+  app.innerHTML=`<header><h1>Drumles</h1><span>Drumstudio 030</span></header><main class="wrap"><p class="mut">Laden…</p></main>`;
+  const {data,error}=await sb.rpc("student_page",{p_token:token});
+  const main=app.querySelector("main");
+  if(error||!data){main.innerHTML=`<h2>Deze link werkt niet</h2><p>Vraag Tim om een nieuwe link.</p>`;return}
+  const ls=data.lessen||[];const l=ls[0];
+  main.innerHTML=`<h2 class="big">Hoi ${esc(data.naam)}</h2><p class="mut">Jouw drumles bij Drumstudio 030</p>
+  ${l&&l.volgende?`<div class="card hot"><div class="mut">Volgende les</div><h3 style="margin-top:4px">${esc(l.volgende)}</h3></div>`:""}
+  <div class="card"><h3 style="margin-bottom:10px">Alle lessen</h3>${ls.map(x=>`<div class="les"><b>${esc(nlDate(x.datum))}</b><div style="white-space:pre-wrap">${esc(x.notitie)}</div>${x.volgende?`<div class="mut">Volgende keer: ${esc(x.volgende)}</div>`:""}</div>`).join("")||`<p class="mut">Nog geen lessen.</p>`}</div>`;
+}
+
+/* ---------- Docent ---------- */
+async function docentStart(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session)return login();
+  if((session.user.email||"").toLowerCase()!==DOCENT_MAIL)return login("Dit account heeft geen toegang.");
+  await laadLeerlingen();
+}
+function login(foutmelding){
+  app.innerHTML=`<header><h1>Leerlingvolg</h1><span>Drumstudio 030</span></header><main class="wrap" style="max-width:480px"><h2>Inloggen</h2><p class="mut">Je krijgt een link in je mail. Geen wachtwoord nodig.</p>${foutmelding?`<p class="err">${esc(foutmelding)}</p>`:""}
+  <form id="fLogin" class="row" style="margin-top:12px"><input type="email" name="e" value="${DOCENT_MAIL}" required aria-label="E-mail" style="flex:1"><button class="pri">Stuur link</button></form><p id="lm" class="mut"></p></main>`;
+  $("fLogin").onsubmit=async e=>{e.preventDefault();$("lm").textContent="Even geduld…";
+    const {error}=await sb.auth.signInWithOtp({email:e.target.e.value.trim(),options:{emailRedirectTo:location.href.split("#")[0]}});
+    $("lm").textContent=error?"Mislukt: "+error.message:"Link verstuurd. Open je mail en klik op de link."};
+}
+async function laadLeerlingen(){
+  const {data,error}=await sb.from("students").select("*").eq("actief",true).order("naam");
+  if(error){app.innerHTML=`<main class="wrap"><p class="err">${esc(error.message)}</p></main>`;return}
+  st.students=data;if(!st.cur||!data.some(s=>s.id===st.cur))st.cur=data[0]?.id||null;
+  await laadLessen();
+}
+async function laadLessen(){
+  st.lessons=[];
+  if(st.cur){const {data}=await sb.from("lessons").select("*, lesson_private(tekst)").eq("student_id",st.cur).order("datum",{ascending:false}).order("created_at",{ascending:false});st.lessons=data||[]}
+  renderDocent();
+}
+const cur=()=>st.students.find(s=>s.id===st.cur);
+const linkVan=s=>location.href.split("#")[0]+"#/l/"+s.token;
+const privTekst=l=>{const p=l.lesson_private;return (Array.isArray(p)?p[0]?.tekst:p?.tekst)||""};
+
+function renderDocent(){
+  const s=cur();
+  app.innerHTML=`<header><h1>Leerlingvolg</h1><button id="uit">Uitloggen</button></header>
+  <main class="wrap docent"><aside><h2 style="font-size:18px;margin-bottom:8px">Leerlingen</h2>
+    ${st.students.map(x=>`<button class="stu" data-stu="${x.id}" aria-current="${x.id===st.cur}">${esc(x.naam)}</button>`).join("")}
+    <form id="fNieuw" class="row" style="margin-top:10px"><input name="n" placeholder="Nieuwe leerling" aria-label="Naam nieuwe leerling"><button>Toevoegen</button></form></aside>
+  <section>${s?docentLeerling(s):`<p class="mut">Voeg links een leerling toe om te beginnen.</p>`}</section></main>`;
+  bindDocent();
+}
+function docentLeerling(s){
+  const vorige=st.lessons[0];
+  const tabs=[["les","Lessen"],["contact","Contact"]];
+  let body="";
+  if(st.tab==="contact"){
+    const f=(k,l,t)=>`<label>${l}<input name="${k}" type="${t}" value="${esc(s[k])}"></label>`;
+    body=`<form class="card" id="fCon"><h3>Contact en voorkeur</h3><div class="grid2" style="margin-top:10px">${f("leer_mail","Mail leerling","email")}${f("leer_tel","Telefoon leerling","tel")}${f("ouder_mail","Mail ouder","email")}${f("ouder_tel","Telefoon ouder","tel")}
+    <label>Ontvangen via<select name="kanaal">${[["whatsapp","WhatsApp"],["mail","Mail"],["beide","Allebei"]].map(([k,l])=>`<option value="${k}" ${s.kanaal===k?"selected":""}>${l}</option>`).join("")}</select></label></div>
+    <div class="row" style="margin-top:10px"><button class="pri">Opslaan</button><span id="cm" class="mut"></span></div></form>
+    <div class="card"><h3>Persoonlijke link</h3><p class="mut">Hiermee ziet ${esc(s.naam)} de eigen pagina, zonder inloggen. ${s.laatst_geopend?"Laatst geopend: "+esc(new Date(s.laatst_geopend).toLocaleString("nl-NL")):"Nog niet geopend."}</p><div class="row"><input readonly value="${esc(linkVan(s))}" style="flex:1" aria-label="Link"><button id="cpLink">Kopieer</button></div></div>
+    <div class="card"><button id="arch" class="sm">Leerling archiveren</button></div>`;
+  }else{
+    body=`${vorige&&vorige.volgende?`<div class="card hot"><div class="mut">Afgesproken bij de vorige les (${esc(nlDate(vorige.datum))})</div><h3 style="margin-top:4px">${esc(vorige.volgende)}</h3></div>`:""}
+    <form class="card" id="fLes"><h3>Les van vandaag</h3>
+      <div class="grid2" style="margin-top:10px"><label>Datum<input type="date" name="d" value="${today()}"></label><label>Volgende keer<input name="v" placeholder="Wat doen we volgende les?"></label></div>
+      <label style="display:block;margin-top:10px">Notitie (ziet de leerling)<textarea name="n" placeholder="Wat hebben we gedaan?"></textarea></label>
+      <div class="priv"><b>🔒 Privé: alleen jij ziet dit</b><textarea name="p" placeholder="Privénotitie. Komt nooit op de leerlingpagina of in een bericht." aria-label="Privénotitie" style="min-height:70px"></textarea></div>
+      <div class="row" style="margin-top:10px"><button class="pri">Opslaan</button><span id="lm" class="mut"></span></div></form>
+    <div class="card"><h3 style="margin-bottom:10px">Eerdere lessen</h3>${st.lessons.map(l=>`<div class="les"><b>${esc(nlDate(l.datum))}</b><div style="white-space:pre-wrap">${esc(l.notitie)}</div>${l.volgende?`<div class="mut">Volgende keer: ${esc(l.volgende)}</div>`:""}${privTekst(l)?`<div class="priv"><b>🔒 Privé</b><div style="white-space:pre-wrap">${esc(privTekst(l))}</div></div>`:""}<button class="sm" data-dell="${l.id}" style="margin-top:6px">Verwijderen</button></div>`).join("")||`<p class="mut">Nog geen lessen.</p>`}</div>`;
+  }
+  return `<div class="row" style="justify-content:space-between"><h2 class="big">${esc(s.naam)}</h2><button class="pri" id="share">Les delen</button></div>
+  <div class="row" role="tablist" style="margin:16px 0;border-bottom:2px solid var(--line)">${tabs.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${st.tab===k}" style="${st.tab===k?"background:var(--ink);color:var(--bg)":"background:transparent"}">${l}</button>`).join("")}</div>${body}`;
+}
+function bindDocent(){
+  const q=s=>document.querySelectorAll(s);const s=cur();
+  $("uit").onclick=async()=>{await sb.auth.signOut();login()};
+  q("[data-stu]").forEach(b=>b.onclick=async()=>{st.cur=b.dataset.stu;st.tab="les";await laadLessen()});
+  q("[data-tab]").forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;renderDocent()});
+  $("fNieuw").onsubmit=async e=>{e.preventDefault();const n=e.target.n.value.trim();if(!n)return;
+    const {data,error}=await sb.from("students").insert({naam:n}).select().single();
+    if(error)return alert(error.message);st.cur=data.id;st.tab="contact";await laadLeerlingen()};
+  if(!s)return;
+  $("share").onclick=shareDlg;
+  const fl=$("fLes");if(fl)fl.onsubmit=async e=>{e.preventDefault();
+    const n=fl.n.value.trim(),v=fl.v.value.trim(),p=fl.p.value.trim();if(!n&&!v&&!p)return;
+    $("lm").textContent="Opslaan…";
+    const {data,error}=await sb.from("lessons").insert({student_id:s.id,datum:fl.d.value||today(),notitie:n,volgende:v}).select().single();
+    if(error)return $("lm").textContent="Mislukt: "+error.message;
+    if(p){const r=await sb.from("lesson_private").insert({lesson_id:data.id,tekst:p});if(r.error)alert("Les is opgeslagen, maar de privénotitie niet: "+r.error.message)}
+    await laadLessen()};
+  q("[data-dell]").forEach(b=>b.onclick=async()=>{if(b.textContent!=="Zeker? Dit kan niet terug"){b.textContent="Zeker? Dit kan niet terug";setTimeout(()=>{if(b.isConnected)b.textContent="Verwijderen"},4000);return}
+    const {error}=await sb.from("lessons").delete().eq("id",b.dataset.dell);if(error)return alert(error.message);await laadLessen()});
+  const fc=$("fCon");if(fc)fc.onsubmit=async e=>{e.preventDefault();
+    const upd={};["leer_mail","leer_tel","ouder_mail","ouder_tel","kanaal"].forEach(k=>upd[k]=fc[k].value.trim()||(k==="kanaal"?"whatsapp":null));
+    const {error}=await sb.from("students").update(upd).eq("id",s.id);$("cm").textContent=error?"Mislukt: "+error.message:"Opgeslagen";
+    if(!error)Object.assign(s,upd)};
+  const cp=$("cpLink");if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(linkVan(s));cp.textContent="Gekopieerd"}catch(e){cp.textContent="Kopieer zelf"}};
+  const ar=$("arch");if(ar)ar.onclick=async()=>{if(ar.textContent!=="Zeker?"){ar.textContent="Zeker?";return}
+    await sb.from("students").update({actief:false}).eq("id",s.id);st.cur=null;await laadLeerlingen()};
+}
+function bericht(s){
+  const l=st.lessons[0];
+  let t=`Ha ${s.naam},\n\n`;
+  if(l&&l.notitie)t+=`Vandaag: ${l.notitie}\n`;
+  if(l&&l.volgende)t+=`Volgende keer: ${l.volgende}\n`;
+  t+=`\nAlle lessen en wat je moet oefenen staan op je eigen pagina:\n${linkVan(s)}\n\nGroet Tim`;
+  return t; /* privénotitie zit hier nooit in */
+}
+function shareDlg(){
+  const s=cur();const t=bericht(s);const e=encodeURIComponent(t);
+  const tel=n=>String(n||"").replace(/\D/g,"").replace(/^0/,"31");
+  const wa=n=>`https://wa.me/${tel(n)}?text=${e}`;
+  const mails=[s.leer_mail,s.ouder_mail].filter(Boolean).join(",");
+  const kan=s.kanaal;const wil=k=>kan===k||kan==="beide";
+  dlg.innerHTML=`<h3>Les delen met ${esc(s.naam)}</h3><p class="mut">Voorkeur: ${kan==="mail"?"mail":kan==="beide"?"allebei":"WhatsApp"}. Je kunt de tekst hier nog aanpassen, maar de links hieronder gebruiken de tekst zoals getoond bij openen.</p>
+  <textarea id="msg" style="min-height:200px;margin:10px 0">${esc(t)}</textarea>
+  <div class="row">${s.leer_tel?`<a class="chip" href="${wa(s.leer_tel)}" target="_blank" rel="noopener">WhatsApp leerling</a>`:""}${s.ouder_tel?`<a class="chip" href="${wa(s.ouder_tel)}" target="_blank" rel="noopener">WhatsApp ouder</a>`:""}${!s.leer_tel&&!s.ouder_tel&&wil("whatsapp")?`<a class="chip" href="${wa("")}" target="_blank" rel="noopener">WhatsApp (kies contact)</a>`:""}
+  ${mails?`<a class="chip" href="mailto:${esc(mails)}?subject=${encodeURIComponent("Drumles "+s.naam)}&body=${e}">Mail naar ${esc(mails)}</a>`:""}
+  <button id="cp">Kopieer tekst</button><button id="x">Sluiten</button></div>
+  <p class="mut" style="margin-top:8px">Vul telefoon en mail in bij Contact.</p>`;
+  $("x").onclick=()=>dlg.close();
+  $("cp").onclick=async ev=>{try{await navigator.clipboard.writeText($("msg").value);ev.target.textContent="Gekopieerd"}catch(err){ev.target.textContent="Selecteer en kopieer zelf"}};
+  dlg.showModal();
+}
+
+/* ---------- Start ---------- */
+sb.auth.onAuthStateChange((ev)=>{if(ev==="SIGNED_IN"&&!/^#\/l\//.test(location.hash)&&!st.students.length)docentStart()});
+const m=location.hash.match(/^#\/l\/([A-Za-z0-9]{20,})$/);
+if(m)leerlingPagina(m[1]);else docentStart();
+}
+</script>
+</body>
+</html>
