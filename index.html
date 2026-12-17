@@ -126,7 +126,7 @@ async function leerlingPagina(token){
 }
 
 /* =================== Docent =================== */
-let st={students:[],cur:null,tab:"les",lessons:[],songs:[],stat:{},exercises:[],sheets:[],requests:[],sel:[],cat:"Alle",folder:[]};
+let st={students:[],cur:null,tab:"les",lessons:[],songs:[],stat:{},exercises:[],sheets:[],requests:[],sel:[],cat:"Alle",folder:[],view:"leerling",atab:"oef",allSongs:[],allStat:[]};
 async function docentStart(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session)return login();
@@ -150,7 +150,20 @@ async function laadAlles(){
   if(fout){app.innerHTML=`<main class="wrap"><p class="err">${esc(fout.message)}</p></main>`;return}
   st.students=s.data;st.exercises=e.data;st.sheets=sh.data;st.requests=rq.data;
   if(!st.cur||!st.students.some(x=>x.id===st.cur))st.cur=st.students[0]?.id||null;
-  await laadStudent();
+  if(st.view==="alles"){await laadBib();renderDocent()}else await laadStudent();
+}
+async function alleRijen(tabel,sel){
+  const out=[];for(let i=0;i<50;i++){
+    const {data,error}=await sb.from(tabel).select(sel).range(i*1000,i*1000+999);
+    if(error)throw error;out.push(...data);if(data.length<1000)break}
+  return out;
+}
+async function laadBib(){
+  try{
+    const [so,es]=await Promise.all([alleRijen("songs","*, students(naam)"),alleRijen("exercise_status","exercise_id,student_id,status")]);
+    const ids=new Set(st.students.map(x=>x.id));
+    st.allSongs=so.filter(x=>ids.has(x.student_id));st.allStat=es.filter(x=>ids.has(x.student_id));
+  }catch(e){alert("Laden mislukt: "+e.message)}
 }
 async function laadStudent(){
   st.lessons=[];st.songs=[];st.stat={};
@@ -173,10 +186,10 @@ const stOf=id=>st.stat[id]||"vergrendeld";
 function renderDocent(){
   const s=cur();
   app.innerHTML=`<header><h1>Leerlingvolg</h1><button id="uit">Uitloggen</button></header>
-  <main class="wrap docent"><aside><h2 style="font-size:18px;margin-bottom:8px">Leerlingen</h2>
-    ${st.students.map(x=>`<button class="stu" data-stu="${x.id}" aria-current="${x.id===st.cur}">${esc(x.naam)}${st.requests.some(r=>r.student_id===x.id)?` <span class="chip r">verzoek</span>`:""}</button>`).join("")}
+  <main class="wrap docent"><aside><button class="stu" id="allesBtn" aria-current="${st.view==="alles"}">📚 Alle oefeningen en nummers</button><h2 style="font-size:18px;margin:14px 0 8px">Leerlingen</h2>
+    ${st.students.map(x=>`<button class="stu" data-stu="${x.id}" aria-current="${st.view!=="alles"&&x.id===st.cur}">${esc(x.naam)}${st.requests.some(r=>r.student_id===x.id)?` <span class="chip r">verzoek</span>`:""}</button>`).join("")}
     <form id="fNieuw" class="row" style="margin-top:10px"><input name="n" placeholder="Nieuwe leerling" aria-label="Naam nieuwe leerling"><button>Toevoegen</button></form></aside>
-  <section>${s?docentLeerling(s):`<p class="mut">Voeg links een leerling toe om te beginnen.</p>`}</section></main>`;
+  <section>${st.view==="alles"?tAlles():s?docentLeerling(s):`<p class="mut">Voeg links een leerling toe om te beginnen.</p>`}</section></main>`;
   bindDocent();
 }
 function docentLeerling(s){
@@ -185,6 +198,41 @@ function docentLeerling(s){
   const body={les:tLes,nummers:tNum,oef:tOef,blad:tBlad,contact:tContact}[st.tab](s);
   return `<div class="row" style="justify-content:space-between"><h2 class="big">${esc(s.naam)}</h2><button class="pri" id="share">Les delen</button></div>
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${st.tab===k}">${l}</button>`).join("")}</div>${body}`;
+}
+
+/* ---- Alle oefeningen en nummers ---- */
+function nummers(){
+  const m=new Map();
+  st.allSongs.forEach(x=>{const k=norm((x.artiest||"")+" "+x.titel);let g=m.get(k);
+    if(!g){g={titel:x.titel,artiest:x.artiest,link:null,sheet:null,leden:[]};m.set(k,g)}
+    if(!g.link&&x.link)g.link=x.link;if(!g.sheet&&x.sheet_id)g.sheet=x.sheet_id;
+    g.leden.push({naam:x.students?.naam||"?",status:x.status})});
+  return [...m.values()].sort((a,b)=>norm(a.artiest+" "+a.titel).localeCompare(norm(b.artiest+" "+b.titel)));
+}
+function rijenOef(q){
+  const l=st.exercises.filter(e=>(st.cat==="Alle"||e.cat===st.cat)&&norm(e.naam).includes(norm(q)));
+  return l.map(e=>{const n=st.allStat.filter(r=>r.exercise_id===e.id).length;
+    return `<div class="item"><div>${esc(e.naam)}<div class="mut">${esc(e.cat)} · vrij bij ${n} van ${st.students.length} leerlingen</div></div><div class="row">${e.pad?fileLink(e.pad,null,"Bestand"):`<span class="mut">geen bestand</span>`}<button class="x" data-delex="${e.id}" aria-label="Verwijder ${esc(e.naam)} voor iedereen">×</button></div></div>`}).join("")||`<p class="mut">Niets gevonden.</p>`;
+}
+function rijenNum(q){
+  const l=nummers().filter(g=>norm(g.artiest+" "+g.titel).includes(norm(q)));
+  return l.map(g=>{const b=sheetOf(g.sheet);
+    return `<div class="item"><div>${esc(g.titel)}<div class="mut">${esc(g.artiest)}${g.link?` · ${songLink(g.link)}`:""}</div>
+    <div style="margin-top:4px">${g.leden.map(m=>`<span class="chip">${esc(m.naam)} · ${esc((SONGST.find(x=>x[0]===m.status)||[0,m.status])[1])}</span>`).join(" ")}</div></div>
+    <div class="row">${b?fileLink(b.pad,b.url,"Bladmuziek"):`<span class="mut">geen bladmuziek</span>`}</div></div>`}).join("")||`<p class="mut">Niets gevonden.</p>`;
+}
+function tAlles(){
+  const nn=nummers().length;
+  const tabs=[["oef","Oefeningen ("+st.exercises.length+")"],["num","Nummers ("+nn+")"]];
+  const kop=`<h2 class="big">Alle oefeningen en nummers</h2>
+  <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-atab="${k}" aria-selected="${st.atab===k}">${l}</button>`).join("")}</div>`;
+  if(st.atab==="num")return kop+`<p class="mut">Alle nummers van al je leerlingen, per nummer samengevoegd. Toevoegen of verwijderen doe je bij de leerling zelf.</p>
+    <input id="aZoek" placeholder="Zoek nummer of artiest" aria-label="Zoek nummer of artiest" style="margin:8px 0"><div class="card" id="aLijst">${rijenNum("")}</div>`;
+  return kop+`<div class="card"><h3>Oefening toevoegen</h3><p class="mut">Sleep één of meer bestanden (PDF of foto van handgeschreven werk). Elk bestand wordt een oefening in de gekozen categorie.</p>
+    <div class="grid2" style="margin-top:8px"><select id="upCat" aria-label="Categorie">${CATS.map(c=>`<option>${c}</option>`).join("")}</select><label class="drop" id="dropEx">Sleep bestanden hier of <u>kies bestanden</u><input type="file" accept="application/pdf,image/*" multiple id="fileEx" hidden></label></div>
+    <form id="fOefNaam" class="row" style="margin-top:10px"><input name="n" placeholder="Of alleen een naam, zonder bestand" aria-label="Naam oefening" style="flex:1"><button>Toevoegen</button></form><p id="upm" class="mut"></p></div>
+  <div class="row" style="margin-bottom:8px">${["Alle",...CATS].map(c=>`<button class="chip ${st.cat===c?"on":""}" data-cat="${c}">${c}</button>`).join("")}</div>
+  <input id="aZoek" placeholder="Zoek oefening" aria-label="Zoek oefening" style="margin:0 0 8px"><div class="card" id="aLijst">${rijenOef("")}</div>`;
 }
 
 /* ---- Lessen ---- */
@@ -346,11 +394,13 @@ function sheetDlg(startQuery,onPick){
 function bindDocent(){
   const q=s=>document.querySelectorAll(s);const s=cur();
   $("uit").onclick=async()=>{await sb.auth.signOut();login()};
-  q("[data-stu]").forEach(b=>b.onclick=async()=>{st.cur=b.dataset.stu;st.sel=[];await laadStudent()});
+  q("[data-stu]").forEach(b=>b.onclick=async()=>{st.cur=b.dataset.stu;st.view="leerling";st.sel=[];await laadStudent()});
+  $("allesBtn").onclick=async()=>{st.view="alles";await laadBib();renderDocent()};
   q("[data-tab]").forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;renderDocent()});
   $("fNieuw").onsubmit=async e=>{e.preventDefault();const n=e.target.elements.n.value.trim();if(!n)return;
     const {data,error}=await sb.from("students").insert({naam:n}).select().single();
-    if(error)return alert(error.message);st.cur=data.id;st.tab="contact";await laadAlles()};
+    if(error)return alert(error.message);st.cur=data.id;st.view="leerling";st.tab="contact";await laadAlles()};
+  if(st.view==="alles")return bindAlles();
   if(!s)return;
   $("share").onclick=shareDlg;
   /* lessen */
@@ -380,22 +430,11 @@ function bindDocent(){
   q("[data-addsheet]").forEach(b=>b.onclick=()=>{const so=st.songs.find(y=>y.id===b.dataset.addsheet);
     sheetDlg(so.titel,async sh=>{const {error}=await sb.from("songs").update({sheet_id:sh.id}).eq("id",so.id);if(error)alert(error.message);await laadStudent()})});
   /* oefeningen */
-  q("[data-cat]").forEach(b=>b.onclick=()=>{st.cat=b.dataset.cat;renderDocent()});
   q("[data-ex]").forEach(x=>x.onchange=async()=>{
     const r=x.value==="vergrendeld"?await sb.from("exercise_status").delete().eq("student_id",s.id).eq("exercise_id",x.dataset.ex)
       :await sb.from("exercise_status").upsert({student_id:s.id,exercise_id:x.dataset.ex,status:x.value,updated_at:new Date().toISOString()});
     if(r.error)alert(r.error.message);await laadStudent()});
-  q("[data-delex]").forEach(b=>b.onclick=async()=>{if(b.textContent!=="Zeker?"){b.textContent="Zeker?";b.style.width="auto";setTimeout(()=>{if(b.isConnected){b.textContent="×";b.style.width=""}},3000);return}
-    const e=exOf(b.dataset.delex);const {error}=await sb.from("exercises").delete().eq("id",b.dataset.delex);if(error)return alert(error.message);
-    if(e?.pad)await sb.storage.from("pdf").remove([e.pad]);await laadAlles()});
-  const zEx=$("dropEx");if(zEx){
-    const run=async files=>{const n=await voegOefeningenToe(files,$("upCat").value,t=>$("upm").textContent=t);if(n)await laadAlles()};
-    $("fileEx").onchange=e=>run(e.target.files);
-    zEx.ondragover=e=>{e.preventDefault();zEx.classList.add("on")};zEx.ondragleave=()=>zEx.classList.remove("on");
-    zEx.ondrop=e=>{e.preventDefault();zEx.classList.remove("on");run(e.dataTransfer.files)};
-    $("fOefNaam").onsubmit=async e=>{e.preventDefault();const n=e.target.elements.n.value.trim();if(!n)return;
-      const {error}=await sb.from("exercises").insert({naam:n,cat:$("upCat").value});if(error)return alert(error.message);await laadAlles()};
-  }
+  bindOef();
   const afhandel=async(id,geef)=>{const r=st.requests.find(x=>x.id===id);if(!r)return;
     if(geef){const e=await sb.from("exercise_status").upsert({student_id:r.student_id,exercise_id:r.exercise_id,status:"vrijgegeven",updated_at:new Date().toISOString()});if(e.error)return alert(e.error.message)}
     const e2=await sb.from("exercise_requests").update({afgehandeld:true}).eq("id",id);if(e2.error)return alert(e2.error.message);await laadAlles()};
@@ -412,6 +451,26 @@ function bindDocent(){
   const cp=$("cpLink");if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(linkVan(s));cp.textContent="Gekopieerd"}catch(e){cp.textContent="Kopieer zelf"}};
   const ar=$("arch");if(ar)ar.onclick=async()=>{if(ar.textContent!=="Zeker?"){ar.textContent="Zeker?";return}
     await sb.from("students").update({actief:false}).eq("id",s.id);st.cur=null;await laadAlles()};
+}
+function bindOef(){
+  const q=s=>document.querySelectorAll(s);
+  q("[data-cat]").forEach(b=>b.onclick=()=>{st.cat=b.dataset.cat;renderDocent()});
+  q("[data-delex]").forEach(b=>b.onclick=async()=>{if(b.textContent!=="Zeker?"){b.textContent="Zeker?";b.style.width="auto";setTimeout(()=>{if(b.isConnected){b.textContent="×";b.style.width=""}},3000);return}
+    const e=exOf(b.dataset.delex);const {error}=await sb.from("exercises").delete().eq("id",b.dataset.delex);if(error)return alert(error.message);
+    if(e?.pad)await sb.storage.from("pdf").remove([e.pad]);await laadAlles()});
+  const zEx=$("dropEx");if(zEx){
+    const run=async files=>{const n=await voegOefeningenToe(files,$("upCat").value,t=>$("upm").textContent=t);if(n)await laadAlles()};
+    $("fileEx").onchange=e=>run(e.target.files);
+    zEx.ondragover=e=>{e.preventDefault();zEx.classList.add("on")};zEx.ondragleave=()=>zEx.classList.remove("on");
+    zEx.ondrop=e=>{e.preventDefault();zEx.classList.remove("on");run(e.dataTransfer.files)};
+    $("fOefNaam").onsubmit=async e=>{e.preventDefault();const n=e.target.elements.n.value.trim();if(!n)return;
+      const {error}=await sb.from("exercises").insert({naam:n,cat:$("upCat").value});if(error)return alert(error.message);await laadAlles()};
+  }
+}
+function bindAlles(){
+  document.querySelectorAll("[data-atab]").forEach(b=>b.onclick=()=>{st.atab=b.dataset.atab;renderDocent()});
+  bindOef();
+  const z=$("aZoek");if(z)z.oninput=()=>{$("aLijst").innerHTML=st.atab==="num"?rijenNum(z.value):rijenOef(z.value);bindOef()};
 }
 function bindBib(){
   document.querySelectorAll("[data-delsheet]").forEach(b=>b.onclick=async()=>{if(b.textContent!=="Zeker?"){b.textContent="Zeker?";b.style.width="auto";setTimeout(()=>{if(b.isConnected){b.textContent="×";b.style.width=""}},3000);return}
