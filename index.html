@@ -126,7 +126,7 @@ async function leerlingPagina(token){
 }
 
 /* =================== Docent =================== */
-let st={students:[],cur:null,tab:"les",lessons:[],songs:[],stat:{},exercises:[],sheets:[],requests:[],sel:[],cat:"Alle",folder:[],view:"leerling",folderOef:[],atab:"oef",allSongs:[],allStat:[]};
+let st={students:[],cur:null,tab:"les",lessons:[],songs:[],stat:{},exercises:[],sheets:[],requests:[],sel:[],cat:"Alle",folder:[],view:"leerling",stuQ:"",folderOef:[],atab:"oef",allSongs:[],allStat:[]};
 async function docentStart(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session)return login();
@@ -148,7 +148,7 @@ async function laadAlles(){
     sb.from("exercise_requests").select("*, students(naam), exercises(naam)").eq("afgehandeld",false).order("created_at")]);
   const fout=s.error||e.error||sh.error||rq.error;
   if(fout){app.innerHTML=`<main class="wrap"><p class="err">${esc(fout.message)}</p></main>`;return}
-  st.students=s.data;st.exercises=e.data;st.sheets=sh.data;st.requests=rq.data;
+  st.students=[...s.data].sort((a,b)=>a.naam.localeCompare(b.naam,"nl",{sensitivity:"base"}));st.exercises=e.data;st.sheets=sh.data;st.requests=rq.data;
   if(!st.cur||!st.students.some(x=>x.id===st.cur))st.cur=st.students[0]?.id||null;
   if(st.view==="alles"){await laadBib();renderDocent()}else await laadStudent();
 }
@@ -183,11 +183,20 @@ const sheetOf=id=>st.sheets.find(b=>b.id===id);
 const exOf=id=>st.exercises.find(e=>e.id===id);
 const stOf=id=>st.stat[id]||"vergrendeld";
 
+function stuRows(){
+  const q=norm(st.stuQ.trim());
+  const pas=x=>{if(!q)return true;const n=norm(x.naam);return n.split(/[\s-]+/).some(w=>w.startsWith(q))||(q.length>=3&&n.includes(q))};
+  const l=st.students.filter(pas);
+  return l.map(x=>`<button class="stu" data-stu="${x.id}" aria-current="${st.view!=="alles"&&x.id===st.cur}">${esc(x.naam)}${st.requests.some(r=>r.student_id===x.id)?` <span class="chip r">verzoek</span>`:""}</button>`).join("")||`<p class="mut">Niemand gevonden.</p>`;
+}
+function bindStu(){
+  document.querySelectorAll("[data-stu]").forEach(b=>b.onclick=async()=>{st.cur=b.dataset.stu;st.view="leerling";st.sel=[];await laadStudent()});
+}
 function renderDocent(){
   const s=cur();
   app.innerHTML=`<header><h1>Leerlingvolg</h1><button id="uit">Uitloggen</button></header>
   <main class="wrap docent"><aside><button class="stu" id="allesBtn" aria-current="${st.view==="alles"}">📚 Alle oefeningen en nummers</button><h2 style="font-size:18px;margin:14px 0 8px">Leerlingen</h2>
-    ${st.students.map(x=>`<button class="stu" data-stu="${x.id}" aria-current="${st.view!=="alles"&&x.id===st.cur}">${esc(x.naam)}${st.requests.some(r=>r.student_id===x.id)?` <span class="chip r">verzoek</span>`:""}</button>`).join("")}
+    <input id="stuZoek" type="search" placeholder="Zoek leerling" aria-label="Zoek leerling" value="${esc(st.stuQ)}" style="margin-bottom:8px;width:100%"><div id="stuLijst">${stuRows()}</div>
     <form id="fNieuw" class="row" style="margin-top:10px"><input name="n" placeholder="Nieuwe leerling" aria-label="Naam nieuwe leerling"><button>Toevoegen</button></form></aside>
   <section>${st.view==="alles"?tAlles():s?docentLeerling(s):`<p class="mut">Voeg links een leerling toe om te beginnen.</p>`}</section></main>`;
   bindDocent();
@@ -400,7 +409,8 @@ function sheetDlg(startQuery,onPick){
 function bindDocent(){
   const q=s=>document.querySelectorAll(s);const s=cur();
   $("uit").onclick=async()=>{await sb.auth.signOut();login()};
-  q("[data-stu]").forEach(b=>b.onclick=async()=>{st.cur=b.dataset.stu;st.view="leerling";st.sel=[];await laadStudent()});
+  bindStu();
+  $("stuZoek").oninput=e=>{st.stuQ=e.target.value;$("stuLijst").innerHTML=stuRows();bindStu()};
   $("allesBtn").onclick=async()=>{st.view="alles";await laadBib();renderDocent()};
   q("[data-tab]").forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;renderDocent()});
   $("fNieuw").onsubmit=async e=>{e.preventDefault();const n=e.target.elements.n.value.trim();if(!n)return;
