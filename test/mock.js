@@ -18,7 +18,7 @@ class Q{constructor(t){this.t=t;this.f=[];this.op='select'}
   save();return{data:this.one?out[0]:out,error:null}}}
 window.supabase={createClient:()=>({from:t=>new Q(t),auth:{getSession:async()=>({data:{session:{user:{email:'timvermulst@gmail.com'}}}}),onAuthStateChange(cb){setTimeout(()=>cb('SIGNED_IN'))},signOut:async()=>{}},
  storage:{from:()=>({upload:async(p,f)=>{UP.push([p,f.name]);return{error:null}},remove:async p=>{UP.push(['weg',p[0]])},createSignedUrl:async()=>({data:{signedUrl:'about:blank'}})})},
- rpc:async(f,a)=>{const s=DB.students.find(x=>x.token===a.p_token);if(f==='student_page')return{data:{naam:s.naam,lessen:[],nummers:DB.songs.filter(x=>x.student_id===s.id).map(x=>({...x,blad_pad:null})),oefeningen:[]}};
+ rpc:async(f,a)=>{const s=DB.students.find(x=>x.token===a.p_token);if(f==='student_page')return{data:{naam:s.naam,lessen:DB.lessons.filter(x=>x.student_id===s.id).reverse().map(l=>({...l,items:[]})),nummers:DB.songs.filter(x=>x.student_id===s.id).map(x=>({...x,blad_pad:null})),oefeningen:[]}};
   if(f==='student_catalog')return{data:DB.catalog.filter(c=>c.zichtbaar).map(c=>({id:c.id,naam:c.naam,mijn:DB.songs.some(x=>x.student_id===s.id&&x.catalog_id===c.id)}))};
   if(f==='suggest_catalog'){const c=DB.catalog.find(c=>c.id===a.p_id);DB.songs.push({id:'w'+(++n),student_id:s.id,titel:c.naam,artiest:'',status:'wens',aangedragen:true,catalog_id:c.id});save();return{data:'ok'}}return{data:'ok'}}})};
 window.showDirectoryPicker=async o=>{const r=await navigator.storage.getDirectory();return r.getDirectoryHandle(o.id==='bladmuziek'?'Nummers PDF':'Oefeningen PDF',{create:true})};

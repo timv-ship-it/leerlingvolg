@@ -129,14 +129,14 @@ async function leerlingPagina(token){
   const {data,error}=await sb.rpc("student_page",VOORBEELD?{p_token:token,p_voorbeeld:true}:{p_token:token});
   const main=app.querySelector("main");
   if(error||!data){main.innerHTML=`<h2>Deze link werkt niet</h2><p>Vraag Tim om een nieuwe link.</p>`;return}
-  const ls=data.lessen||[],l=ls[0],oef=data.oefeningen||[],nm=data.nummers||[];
+  const ls=(data.lessen||[]).filter(x=>x.notitie||x.volgende||(x.items||[]).length),l=ls[0],oef=data.oefeningen||[],nm=data.nummers||[];
   const vrij=oef.filter(e=>e.status!=="vergrendeld"),dicht=oef.filter(e=>e.status==="vergrendeld");
   const klaar=oef.filter(e=>e.status==="klaar").length;
   const perCat=CATS.map(c=>{const a=oef.filter(e=>e.cat===c);return{c,a,k:a.filter(e=>e.status==="klaar").length,v:a.filter(e=>e.status!=="vergrendeld"),d:a.filter(e=>e.status==="vergrendeld")}}).filter(x=>x.a.length);
   const stChip=s=>s==="klaar"?`<span class="chip on">Klaar</span>`:s==="bezig"?`<span class="chip r">Bezig</span>`:`<span class="chip">Vrijgegeven</span>`;
   const bladOef=vrij.filter(e=>e.pad),bladNum=nm.filter(n=>n.blad_pad||n.blad_url);
   main.innerHTML=`<h2 class="big">Hoi ${esc(data.naam)}</h2><p class="mut">Jouw drumles bij Drumstudio 030</p>
-  ${l&&l.volgende?`<div class="card hot"><div class="mut">Volgende les</div><h3 style="margin-top:4px">${esc(l.volgende)}</h3></div>`:""}
+  ${l?`<div class="card hot" id="vorige"><h3>Vorige les</h3><div class="mut">${esc(nlDate(l.datum))}</div>${l.notitie?`<div style="white-space:pre-wrap;margin-top:8px">${esc(l.notitie)}</div>`:""}${(l.items||[]).map(i=>fileLink(i.pad,i.url,esc(i.titel))).join("")}${l.volgende?`<div class="mut" style="margin-top:14px">Volgende les</div><h3 style="margin-top:4px">${esc(l.volgende)}</h3>`:""}</div>`:""}
   <div class="card"><h3 style="margin-bottom:10px">Oefenen</h3>
     ${oef.length?`<p class="mut">${klaar} van ${oef.length} oefeningen gehaald</p>`:""}
     ${perCat.map(x=>`<div style="margin:12px 0"><div class="row" style="justify-content:space-between"><b>${esc(x.c)}</b><span class="mut">${x.k} van ${x.a.length}</span></div><div class="bar" role="img" aria-label="${esc(x.c)} ${x.k} van ${x.a.length}"><i style="width:${Math.round(100*x.k/x.a.length)}%"></i></div>
@@ -150,7 +150,7 @@ async function leerlingPagina(token){
   <div class="card hot" id="kies"><h3>Kies een nieuw nummer</h3><p class="mut">Zoek een nummer dat je wilt leren spelen. Tim ziet je keuze in de les.</p>
     <input id="kQ" type="search" placeholder="Zoek op titel of artiest" aria-label="Zoek nummer" style="margin:8px 0"><div id="kL"><p class="mut">Laden…</p></div></div>
   <form class="card" id="fSug"><h3>Staat het er niet bij?</h3><p class="mut">Draag zelf een nummer aan.</p><div class="grid2" style="margin-top:8px"><input name="t" placeholder="Titel" required maxlength="120" aria-label="Titel"><input name="a" placeholder="Artiest" maxlength="120" aria-label="Artiest"><input name="l" type="url" placeholder="Spotify of YouTube link (mag ook)" aria-label="Link"><button class="pri">Aandragen</button></div><p id="sm" class="mut"></p></form>
-  <div class="card"><h3 style="margin-bottom:10px">Alle lessen</h3>${ls.map(x=>`<div class="les"><b>${esc(nlDate(x.datum))}</b><div style="white-space:pre-wrap">${esc(x.notitie)}</div>${x.volgende?`<div class="mut">Volgende keer: ${esc(x.volgende)}</div>`:""}${(x.items||[]).map(i=>fileLink(i.pad,i.url,esc(i.titel))).join("")}</div>`).join("")||`<p class="mut">Nog geen lessen.</p>`}</div>`;
+  <div class="card" id="tijdlijn"><h3 style="margin-bottom:10px">Eerdere lessen</h3>${ls.slice(1).map(x=>`<div class="les"><b>${esc(nlDate(x.datum))}</b><div style="white-space:pre-wrap">${esc(x.notitie)}</div>${x.volgende?`<div class="mut">Volgende keer: ${esc(x.volgende)}</div>`:""}${(x.items||[]).map(i=>fileLink(i.pad,i.url,esc(i.titel))).join("")}</div>`).join("")||`<p class="mut">${l?"Na je volgende les vind je de vorige les hier terug.":"Nog geen lessen."}</p>`}</div>`;
   main.querySelectorAll("[data-vraag]").forEach(b=>b.onclick=async()=>{b.disabled=true;const {data:r}=await sb.rpc("request_exercise",{p_token:token,p_exercise:b.dataset.vraag});
     if(r==="ok")leerlingPagina(token);else{b.textContent=r==="al_aangevraagd"?"Al aangevraagd":"Niet gelukt"}});
   kiesNummer(token);
@@ -498,12 +498,14 @@ function conceptBewaar(){
   try{localStorage.setItem(conceptSleutel(st.cur,st.edit),JSON.stringify(c));$("lm").textContent="Concept bewaard"}catch(x){$("lm").textContent="Let op: concept bewaren lukt niet"}
 }
 const itemsVan=l=>(l.lesson_items||[]).map(i=>{const e=i.exercise_id&&exOf(i.exercise_id),b=i.sheet_id&&sheetOf(i.sheet_id);return e?{type:"oefening",id:e.id,titel:e.naam,item:i.id}:b?{type:"bladmuziek",id:b.id,titel:b.titel,item:i.id}:null}).filter(Boolean);
+/* Koppelingen, volgende keer, privénotitie en knoppen van een les */
+const lesExtra=(l,volgende)=>`${itemsVan(l).map(i=>`<span class="chip">${esc(i.titel)}</span>`).join("")}${volgende}${privTekst(l)?`<div class="priv"><b>🔒 Privé</b><div style="white-space:pre-wrap">${esc(privTekst(l))}</div></div>`:""}<div class="row" style="margin-top:10px"><button class="sm" data-edl="${l.id}">Aanpassen</button><button class="sm" data-dell="${l.id}">Verwijderen</button></div>`;
 function tLes(s){
   const ed=st.edit&&st.lessons.find(l=>l.id===st.edit);if(!ed)st.edit=null;
   const c=conceptLees(s.id,st.edit),vorige=st.lessons[0];
   const w=c||(ed?{d:ed.datum,v:ed.volgende,n:ed.notitie,p:privTekst(ed),sel:itemsVan(ed)}:{d:today(),v:"",n:"",p:"",sel:[]});
   st.sel=w.sel||[];const mel=st.melding;st.melding="";
-  return `${mel?`<div class="card hot" role="status">${esc(mel)}</div>`:""}${!ed&&vorige&&vorige.volgende?`<div class="card hot"><div class="mut">Afgesproken bij de vorige les (${esc(nlDate(vorige.datum))})</div><h3 style="margin-top:4px">${esc(vorige.volgende)}</h3></div>`:""}
+  return `${mel?`<div class="card hot" role="status">${esc(mel)}</div>`:""}${vorige?`<div class="card hot" id="vorige"><h3>Vorige les</h3><div class="mut">${esc(nlDate(vorige.datum))}</div>${vorige.notitie?`<div style="white-space:pre-wrap;margin-top:8px">${esc(vorige.notitie)}</div>`:""}${lesExtra(vorige,vorige.volgende?`<div class="mut" style="margin-top:14px">Volgende les</div><h3 style="margin-top:4px">${esc(vorige.volgende)}</h3>`:"")}</div>`:""}
   <form class="card" id="fLes" autocomplete="off"><h3>${ed?"Les aanpassen":"Les van vandaag"}</h3>
     <details class="uitleg"><summary>Typ <b>#</b> voor een nummer, <b>@</b> voor een oefening. Hoe werkt dat?</summary>
       <ol><li>Typ in je notitie of bij Volgende keer <b>#</b> met een paar letters van de titel of artiest, zoals <b>#seven</b>. Voor een oefening typ je <b>@</b>, zoals <b>@triolen</b>.</li><li>Kies met de pijltjes en Enter, of klik. Met Escape sluit je de lijst.</li><li>Klik op Opslaan. Pas dan krijgt de leerling het te zien.</li></ol>
@@ -513,9 +515,7 @@ function tLes(s){
     <div style="margin-top:8px"><span class="mut">Nummers en oefeningen bij deze les</span><div id="selChips"></div><div id="sugChips"></div><button type="button" class="sm" id="zoekBlad">Zoek bladmuziek</button></div>
     <div class="priv"><b>🔒 Privé: alleen jij ziet dit</b><textarea name="p" placeholder="Privénotitie. Komt nooit op de leerlingpagina of in een bericht." aria-label="Privénotitie" style="min-height:70px">${esc(w.p)}</textarea></div>
     <div class="row" style="margin-top:10px"><button class="pri">Opslaan</button>${ed?`<button type="button" id="edX">Annuleer</button>`:""}<span id="lm" class="mut" role="status">${c?"Concept teruggezet":""}</span></div></form>
-  <div class="card"><h3 style="margin-bottom:10px">Eerdere lessen</h3>${st.lessons.map(l=>`<div class="les"><b>${esc(nlDate(l.datum))}</b><div style="white-space:pre-wrap">${esc(l.notitie)}</div>${l.volgende?`<div class="mut">Volgende keer: ${esc(l.volgende)}</div>`:""}
-    ${itemsVan(l).map(i=>`<span class="chip">${esc(i.titel)}</span>`).join("")}
-    ${privTekst(l)?`<div class="priv"><b>🔒 Privé</b><div style="white-space:pre-wrap">${esc(privTekst(l))}</div></div>`:""}<div class="row" style="margin-top:6px"><button class="sm" data-edl="${l.id}">Aanpassen</button><button class="sm" data-dell="${l.id}">Verwijderen</button></div></div>`).join("")||`<p class="mut">Nog geen lessen.</p>`}</div>`;
+  <div class="card" id="tijdlijn"><h3 style="margin-bottom:10px">Eerdere lessen</h3>${st.lessons.slice(1).map(l=>`<div class="les"><b>${esc(nlDate(l.datum))}</b><div style="white-space:pre-wrap">${esc(l.notitie)}</div>${lesExtra(l,l.volgende?`<div class="mut">Volgende keer: ${esc(l.volgende)}</div>`:"")}</div>`).join("")||`<p class="mut">${vorige?"De vorige les staat bovenaan en schuift hierheen na de volgende les.":"Nog geen lessen."}</p>`}</div>`;
 }
 const zelfde=(a,b)=>a.type===b.type&&(a.id&&b.id?a.id===b.id:sleutel(a.titel)===sleutel(b.titel));
 /* Kiezer bij # en @ */

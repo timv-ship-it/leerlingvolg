@@ -46,6 +46,10 @@ with sync_playwright() as p:
     # aanpassen
     g.click('[data-edl]');ok('aanpassen gevuld','Seven' in g.input_value('#lesN'));g.click('[data-unsel="0"]');g.fill('#lesN','Aangepast');g.fill('[name=p]','');g.click('#fLes button.pri');g.wait_for_selector('text=Les opgeslagen')
     ok('les aangepast',[len(db('lessons')),db('lessons')[0]['notitie'],len(db('lesson_items')),len(db('lesson_private'))]==[1,'Aangepast',2,0])
+    # vorige les bovenaan, oudere in de tijdlijn
+    ok('vorige les bovenaan','Aangepast' in g.inner_text('#vorige') and 'Come As You Are' in g.inner_text('#vorige') and 'Aangepast' not in g.inner_text('#tijdlijn'))
+    g.fill('#lesN','Tweede les');g.fill('#lesV','Fills oefenen');g.click('#fLes button.pri');g.wait_for_selector('#vorige >> text=Tweede les')
+    ok('oude les schuift naar tijdlijn','Aangepast' in g.inner_text('#tijdlijn') and 'Tweede les' not in g.inner_text('#tijdlijn') and 'Fills oefenen' in g.inner_text('#vorige'));g.screenshot(path='/tmp/lv-k.png')
     # fout bij opslaan
     g.evaluate("window.FAIL='lessons:insert'");g.fill('#lesN','niet kwijt');g.click('#fLes button.pri');g.wait_for_timeout(100);ok('tekst blijft bij fout',g.input_value('#lesN')=='niet kwijt' and 'Mislukt' in g.inner_text('#lm'));g.evaluate("window.FAIL=null");g.fill('#lesN','')
     # tweede leerling, zelfde pdf
@@ -56,7 +60,7 @@ with sync_playwright() as p:
     g.fill('#aZoek','queen');g.click('[data-act=zicht]');g.wait_for_timeout(50);ok('verborgen',any(not x['zichtbaar'] for x in db('catalog')))
     # voorbeeld
     g.click('[data-hoofd=leerling]');g.click('.uitleg summary');g.screenshot(path='/tmp/lv-h.png');n=len(db('songs'));g.click('#vb');fr=g.frame_locator('#vbVak iframe');fr.locator('[data-kies]').first.click();g.wait_for_timeout(200)
-    ok('voorbeeld toont pagina en slaat niets op','niets' in fr.locator('#vbMeld').inner_text() and fr.locator('text=Op je lijst').count()>0 and len(g.evaluate('JSON.parse(sessionStorage.DB).songs'))==n);g.screenshot(path='/tmp/lv-i.png');g.click('[data-br=""]');g.wait_for_timeout(100);g.screenshot(path='/tmp/lv-j.png');g.click('#vbX');g.wait_for_timeout(100);ok('voorbeeld sluit',g.locator('#vbVak').count()==0)
+    ok('voorbeeld toont pagina en slaat niets op','niets' in fr.locator('#vbMeld').inner_text() and fr.locator('text=Op je lijst').count()>0 and len(g.evaluate('JSON.parse(sessionStorage.DB).songs'))==n);ok('leerling: vorige les boven, rest in tijdlijn','Tweede les' in fr.locator('#vorige').inner_text() and 'Fills oefenen' in fr.locator('#vorige').inner_text() and 'Aangepast' in fr.locator('#tijdlijn').inner_text());fr.locator('#vorige').scroll_into_view_if_needed();g.screenshot(path='/tmp/lv-i.png');g.click('[data-br=""]');g.wait_for_timeout(100);g.screenshot(path='/tmp/lv-j.png');g.click('#vbX');g.wait_for_timeout(100);ok('voorbeeld sluit',g.locator('#vbVak').count()==0)
     # leerling
     g.goto('about:blank');g.goto(U+'#/l/'+'b'*30);g.wait_for_selector('[data-kies]');t=g.inner_text('#kL');ok('leerling ziet titels, verborgen niet','Rosanna' in t and 'Queen' not in t and 'Op je lijst' in t)
     g.fill('#kQ','toto');g.click('[data-kies]');g.wait_for_selector('#wens >> text=Rosanna');g.screenshot(path='/tmp/lv-e.png',full_page=True)
