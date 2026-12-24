@@ -50,6 +50,14 @@ header button{background:rgba(255,255,255,.2);color:#fff}
 dialog{border:0;border-radius:16px;padding:16px;width:min(760px,96vw);background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 details summary{cursor:pointer;font-weight:600;padding:6px 0}
+.pick{border:1px solid var(--line);border-radius:12px;margin-top:6px;overflow:hidden;background:var(--bg);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.pick button{display:block;width:100%;text-align:left;border-radius:0;background:transparent;font-weight:400;min-height:40px;padding:8px 14px}
+.pick button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.pick button[aria-selected=true] .mut{color:inherit}
+.pick p{margin:0;padding:8px 14px}
+.map{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--field);border-radius:14px;padding:12px 16px;margin-bottom:14px}
+.map>div{flex:1 1 260px}
+.maplijn{display:block;width:100%;text-align:left;background:transparent;font-weight:400;font-size:14px;min-height:32px;padding:4px 16px;color:var(--mut);overflow-wrap:anywhere}
 .big{font-size:clamp(28px,5vw,44px)}
 .err{color:var(--red);font-weight:600}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:2px solid var(--line);margin:16px 0}
@@ -91,6 +99,12 @@ const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u03
 const STOP=new Set(["met","de","het","een","en","op","in","van","voor","naar","aan","is","bij","nog","ook","wat","dat","die","te"]);
 const words=s=>norm(s).split(/[^a-z0-9]+/).filter(w=>w&&!STOP.has(w));
 const compact=s=>words(s).join("");
+/* Sleutel om titels te vergelijken, los van volgorde en leestekens: "Artiest - Titel" is gelijk aan "Titel Artiest" */
+const sleutel=s=>norm(s).split(/[^a-z0-9]+/).filter(Boolean).sort().join(" ")||norm(s).trim();
+/* Zoeken op losse woorden, volgorde maakt niet uit */
+const past=(q,tekst)=>{const t=norm(tekst);return norm(q).split(/[^a-z0-9]+/).filter(Boolean).every(w=>t.includes(w))};
+const zoekLijst=(q,lijst,naam,los)=>{const r=lijst.filter(x=>past(q,naam(x)));if(r.length||!los)return r;
+  const w=words(q);return lijst.map(x=>{const t=new Set(words(naam(x)));return{x,n:w.filter(y=>t.has(y)).length}}).filter(y=>y.n).sort((a,b)=>b.n-a.n).map(y=>y.x)};
 
 /* =================== Leerlingpagina: #/l/<geheime link> =================== */
 async function leerlingPagina(token){
@@ -116,22 +130,44 @@ async function leerlingPagina(token){
       ${perCat.filter(x=>x.d.length).map(x=>`<div style="margin-top:8px"><span class="mut">${esc(x.c)}</span>${x.d.map(e=>`<div class="item"><div>🔒 ${esc(e.naam)}</div><button class="sm" data-vraag="${esc(e.id)}" ${data.aangevraagd?"disabled":""}>Vraag vrij</button></div>`).join("")}</div>`).join("")}</details>`:""}</div>
   <div class="card"><h3 style="margin-bottom:10px">Bladmuziek</h3><div class="grid2"><div><b>Oefeningen</b>${bladOef.map(e=>`<div class="item"><div>${esc(e.naam)}</div>${fileLink(e.pad,null,"Open")}</div>`).join("")||`<p class="mut">Nog niets.</p>`}</div>
     <div><b>Nummers</b>${bladNum.map(n=>`<div class="item"><div>${esc(n.titel)}</div>${fileLink(n.blad_pad,n.blad_url,"Open")}</div>`).join("")||`<p class="mut">Nog niets.</p>`}</div></div></div>
-  <div class="grid2">${SONGST.map(([k,lab])=>`<div class="card"><h3 style="margin-bottom:6px">${lab}</h3>${nm.filter(n=>n.status===k).map(n=>`<div style="padding:4px 0">${esc(n.titel)} <span class="mut">${esc(n.artiest)}</span> ${n.aangedragen?`<span class="chip r">door jou</span>`:""} ${songLink(n.link)}</div>`).join("")||`<p class="mut">Leeg</p>`}</div>`).join("")}</div>
-  <form class="card hot" id="fSug"><h3>Nummer aandragen</h3><p class="mut">Welk nummer wil je leren spelen?</p><div class="grid2" style="margin-top:8px"><input name="t" placeholder="Titel" required maxlength="120" aria-label="Titel"><input name="a" placeholder="Artiest" maxlength="120" aria-label="Artiest"><input name="l" type="url" placeholder="Spotify of YouTube link (mag ook)" aria-label="Link"><button class="pri">Aandragen</button></div><p id="sm" class="mut"></p></form>
+  <div class="grid2">${SONGST.map(([k,lab])=>`<div class="card"${k==="wens"?` id="wens"`:""}><h3 style="margin-bottom:6px">${lab}</h3>${nm.filter(n=>n.status===k).map(n=>`<div style="padding:4px 0">${esc(n.titel)} <span class="mut">${esc(n.artiest)}</span> ${n.aangedragen?`<span class="chip r">door jou</span>`:""} ${songLink(n.link)}</div>`).join("")||`<p class="mut">Leeg</p>`}</div>`).join("")}</div>
+  <div class="card hot" id="kies"><h3>Kies een nieuw nummer</h3><p class="mut">Zoek een nummer dat je wilt leren spelen. Tim ziet je keuze in de les.</p>
+    <input id="kQ" type="search" placeholder="Zoek op titel of artiest" aria-label="Zoek nummer" style="margin:8px 0"><div id="kL"><p class="mut">Laden…</p></div></div>
+  <form class="card" id="fSug"><h3>Staat het er niet bij?</h3><p class="mut">Draag zelf een nummer aan.</p><div class="grid2" style="margin-top:8px"><input name="t" placeholder="Titel" required maxlength="120" aria-label="Titel"><input name="a" placeholder="Artiest" maxlength="120" aria-label="Artiest"><input name="l" type="url" placeholder="Spotify of YouTube link (mag ook)" aria-label="Link"><button class="pri">Aandragen</button></div><p id="sm" class="mut"></p></form>
   <div class="card"><h3 style="margin-bottom:10px">Alle lessen</h3>${ls.map(x=>`<div class="les"><b>${esc(nlDate(x.datum))}</b><div style="white-space:pre-wrap">${esc(x.notitie)}</div>${x.volgende?`<div class="mut">Volgende keer: ${esc(x.volgende)}</div>`:""}${(x.items||[]).map(i=>fileLink(i.pad,i.url,esc(i.titel))).join("")}</div>`).join("")||`<p class="mut">Nog geen lessen.</p>`}</div>`;
   main.querySelectorAll("[data-vraag]").forEach(b=>b.onclick=async()=>{b.disabled=true;const {data:r}=await sb.rpc("request_exercise",{p_token:token,p_exercise:b.dataset.vraag});
     if(r==="ok")leerlingPagina(token);else{b.textContent=r==="al_aangevraagd"?"Al aangevraagd":"Niet gelukt"}});
+  kiesNummer(token);
   const f=$("fSug");f.onsubmit=async e=>{e.preventDefault();const {data:r}=await sb.rpc("suggest_song",{p_token:token,p_titel:f.elements.t.value,p_artiest:f.elements.a.value,p_link:f.elements.l.value});
     if(r==="ok")leerlingPagina(token);else $("sm").textContent=r==="ongeldig"?"Dat lukt niet. Controleer de titel en de link (https).":"Dat lukt nu niet."};
 }
 
+async function kiesNummer(token){
+  const {data}=await sb.rpc("student_catalog",{p_token:token});
+  if(!$("kies"))return;
+  if(!data||!data.length){$("kies").hidden=true;return}
+  let max=20;
+  const toon=()=>{
+    const l=zoekLijst($("kQ").value,data,x=>x.naam);
+    $("kL").innerHTML=l.slice(0,max).map(x=>`<div class="item"><div>${esc(x.naam)}</div>${x.mijn?`<span class="chip on">Op je lijst</span>`:`<button class="sm" data-kies="${esc(x.id)}">Wil ik spelen</button>`}</div>`).join("")+(l.length>max?`<button class="sm" id="kMeer" style="margin-top:10px">Toon meer (${l.length-max})</button>`:"")||`<p class="mut">Niets gevonden. Draag het hieronder zelf aan.</p>`;
+    const m=$("kMeer");if(m)m.onclick=()=>{max+=50;toon()};
+    $("kL").querySelectorAll("[data-kies]").forEach(b=>b.onclick=async()=>{b.disabled=true;const x=data.find(y=>y.id===b.dataset.kies);
+      const {data:r}=await sb.rpc("suggest_catalog",{p_token:token,p_id:x.id});
+      if(r!=="ok"&&r!=="al"){b.textContent="Niet gelukt";return}
+      x.mijn=true;toon();
+      if(r==="ok"){const w=$("wens"),leeg=w.querySelector("p.mut");if(leeg)leeg.remove();w.insertAdjacentHTML("beforeend",`<div style="padding:4px 0">${esc(x.naam)} <span class="chip r">door jou</span></div>`)}});
+  };
+  $("kQ").oninput=()=>{max=20;toon()};toon();
+}
+
 /* =================== Docent =================== */
-let st={students:[],cur:null,tab:"les",lessons:[],songs:[],stat:{},exercises:[],sheets:[],requests:[],sel:[],cat:"Alle",folder:[],view:"leerling",stuQ:"",folderOef:[],atab:"oef",allSongs:[],allStat:[]};
+let st={students:[],cur:null,tab:"les",lessons:[],songs:[],stat:{},exercises:[],sheets:[],requests:[],sel:[],cat:"Alle",view:"leerling",stuQ:"",atab:"num",allSongs:[],allStat:[],catalog:[],edit:null,ocat:{},aMax:60,melding:""};
 async function docentStart(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session)return login();
   if((session.user.email||"").toLowerCase()!==DOCENT_MAIL)return login("Dit account heeft geen toegang.");
   await laadAlles();
+  mapStart();
 }
 function login(foutmelding){
   app.innerHTML=`<header><h1>Leerlingvolg</h1><span>Drumstudio 030</span></header><main class="wrap" style="max-width:480px"><h2>Inloggen</h2><p class="mut">Je krijgt een link in je mail. Geen wachtwoord nodig.</p>${foutmelding?`<p class="err">${esc(foutmelding)}</p>`:""}
@@ -141,26 +177,28 @@ function login(foutmelding){
     $("lm").textContent=error?"Mislukt: "+error.message:"Link verstuurd. Open je mail en klik op de link."};
 }
 async function laadAlles(){
+  let cat=[],catFout=null;
   const [s,e,sh,rq]=await Promise.all([
     sb.from("students").select("*").eq("actief",true).order("naam"),
     sb.from("exercises").select("*").order("cat").order("naam"),
     sb.from("sheets").select("*").order("titel"),
-    sb.from("exercise_requests").select("*, students(naam), exercises(naam)").eq("afgehandeld",false).order("created_at")]);
-  const fout=s.error||e.error||sh.error||rq.error;
+    sb.from("exercise_requests").select("*, students(naam), exercises(naam)").eq("afgehandeld",false).order("created_at"),
+    alleRijen("catalog","*").then(r=>cat=r,x=>catFout=x)]);
+  const fout=s.error||e.error||sh.error||rq.error||catFout;
   if(fout){app.innerHTML=`<main class="wrap"><p class="err">${esc(fout.message)}</p></main>`;return}
-  st.students=[...s.data].sort((a,b)=>a.naam.localeCompare(b.naam,"nl",{sensitivity:"base"}));st.exercises=e.data;st.sheets=sh.data;st.requests=rq.data;
+  st.students=[...s.data].sort((a,b)=>a.naam.localeCompare(b.naam,"nl",{sensitivity:"base"}));st.exercises=e.data;st.sheets=sh.data;st.requests=rq.data;st.catalog=cat;
   if(!st.cur||!st.students.some(x=>x.id===st.cur))st.cur=st.students[0]?.id||null;
   if(st.view==="alles"){await laadBib();renderDocent()}else await laadStudent();
 }
-async function alleRijen(tabel,sel){
+async function alleRijen(tabel,sel,op="id"){
   const out=[];for(let i=0;i<50;i++){
-    const {data,error}=await sb.from(tabel).select(sel).range(i*1000,i*1000+999);
+    const {data,error}=await sb.from(tabel).select(sel).order(op).range(i*1000,i*1000+999);
     if(error)throw error;out.push(...data);if(data.length<1000)break}
   return out;
 }
 async function laadBib(){
   try{
-    const [so,es]=await Promise.all([alleRijen("songs","*, students(naam)"),alleRijen("exercise_status","exercise_id,student_id,status")]);
+    const [so,es]=await Promise.all([alleRijen("songs","*, students(naam)"),alleRijen("exercise_status","exercise_id,student_id,status","exercise_id")]);
     const ids=new Set(st.students.map(x=>x.id));
     st.allSongs=so.filter(x=>ids.has(x.student_id));st.allStat=es.filter(x=>ids.has(x.student_id));
   }catch(e){alert("Laden mislukt: "+e.message)}
@@ -187,15 +225,15 @@ function stuRows(){
   const q=norm(st.stuQ.trim());
   const pas=x=>{if(!q)return true;const n=norm(x.naam);return n.split(/[\s-]+/).some(w=>w.startsWith(q))||(q.length>=3&&n.includes(q))};
   const l=st.students.filter(pas);
-  return l.map(x=>`<button class="stu" data-stu="${x.id}" aria-current="${st.view!=="alles"&&x.id===st.cur}">${esc(x.naam)}${st.requests.some(r=>r.student_id===x.id)?` <span class="chip r">verzoek</span>`:""}</button>`).join("")||`<p class="mut">Niemand gevonden.</p>`;
+  return l.map(x=>`<button class="stu" data-stu="${x.id}" aria-current="${st.view!=="alles"&&x.id===st.cur}">${esc(x.naam)}${st.requests.some(r=>r.student_id===x.id)?` <span class="chip r">verzoek</span>`:""}${conceptLees(x.id,null)?` <span class="chip">concept</span>`:""}</button>`).join("")||`<p class="mut">Niemand gevonden.</p>`;
 }
 function bindStu(){
-  document.querySelectorAll("[data-stu]").forEach(b=>b.onclick=async()=>{st.cur=b.dataset.stu;st.view="leerling";st.sel=[];await laadStudent()});
+  document.querySelectorAll("[data-stu]").forEach(b=>b.onclick=async()=>{st.cur=b.dataset.stu;st.view="leerling";st.sel=[];st.edit=null;await laadStudent()});
 }
 function renderDocent(){
   const s=cur();
   app.innerHTML=`<header><h1>Leerlingvolg</h1><button id="uit">Uitloggen</button></header>
-  <main class="wrap docent"><aside><button class="stu" id="allesBtn" aria-current="${st.view==="alles"}">📚 Alle oefeningen en nummers</button><h2 style="font-size:18px;margin:14px 0 8px">Leerlingen</h2>
+  <main class="wrap docent"><aside><button class="stu" id="allesBtn" aria-current="${st.view==="alles"}">📚 Alle nummers en oefeningen</button><div id="mapLijn">${mapLijn()}</div><h2 style="font-size:18px;margin:14px 0 8px">Leerlingen</h2>
     <input id="stuZoek" type="search" placeholder="Zoek leerling" aria-label="Zoek leerling" value="${esc(st.stuQ)}" style="margin-bottom:8px;width:100%"><div id="stuLijst">${stuRows()}</div>
     <form id="fNieuw" class="row" style="margin-top:10px"><input name="n" placeholder="Nieuwe leerling" aria-label="Naam nieuwe leerling"><button>Toevoegen</button></form></aside>
   <section>${st.view==="alles"?tAlles():s?docentLeerling(s):`<p class="mut">Voeg links een leerling toe om te beginnen.</p>`}</section></main>`;
@@ -209,63 +247,338 @@ function docentLeerling(s){
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${st.tab===k}">${l}</button>`).join("")}</div>${body}`;
 }
 
-/* ---- Alle oefeningen en nummers ---- */
+/* ---- Gekoppelde mappen op de computer ---- */
+const MAP={
+  map:{soort:"Nummers",tab:"num",re:/\.pdf$/i,hd:null,files:[],stand:"laden",tijd:null,fout:"",weg:0,nieuwer:new Map(),bezig:null},
+  oefeningen:{soort:"Oefeningen",tab:"oef",re:/\.(pdf|jpe?g|png|webp)$/i,hd:null,files:[],stand:"laden",tijd:null,fout:"",weg:0,nieuwer:new Map(),bezig:null}};
+const bronVan=f=>(f.rel+f.name).normalize("NFC");
+const titelVan=f=>niceName(f.name).normalize("NFC").slice(0,250)||f.name;
+function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open("llv-docent",1);r.onupgradeneeded=()=>r.result.createObjectStore("h");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
+async function idbGet(k){const d=await idbOpen();if(!d)return null;return new Promise(res=>{const q=d.transaction("h").objectStore("h").get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})}
+async function idbPut(k,v){const d=await idbOpen();if(!d)return;try{d.transaction("h","readwrite").objectStore("h").put(v,k)}catch(e){}}
+async function walk(dir,pre,out,re){for await(const [name,hd] of dir.entries()){if(name.startsWith("."))continue;if(hd.kind==="directory")await walk(hd,pre+name+"/",out,re);else if(re.test(name))out.push({name,rel:pre,handle:hd})}}
+async function mapStart(){
+  for(const key of Object.keys(MAP)){const m=MAP[key];
+    if(!window.showDirectoryPicker){m.stand="kanniet";toonMap(key);continue}
+    if(m.stand==="ok"){toonMap(key);continue}
+    m.hd=await idbGet(key);
+    if(!m.hd)m.stand="geen";
+    else{let p="prompt";try{p=await m.hd.queryPermission({mode:"read"})}catch(e){}
+      if(p==="granted"){await mapLees(key);continue}m.stand="slot"}
+    toonMap(key)}
+}
+function mapLees(key,akkoord){
+  const m=MAP[key];if(m.bezig)return m.bezig;
+  m.bezig=(async()=>{
+    try{const out=[];await walk(m.hd,"",out,m.re);m.files=out;m.stand="ok";m.tijd=new Date();m.fout=""}
+    catch(e){m.stand=e.name==="NotAllowedError"?"slot":"weg"}
+    if(m.stand==="ok"){try{if(key==="map")await syncTitels(akkoord);await zoekNieuwer(key)}catch(e){m.fout="Bijwerken mislukt: "+e.message}}
+    m.bezig=null;toonMap(key);verversAlles();
+  })();
+  return m.bezig;
+}
+/* Toestemming vragen mag alleen direct na een klik of toets */
+async function mapOpen(key){
+  const m=MAP[key];if(m.stand==="ok")return true;if(!m.hd)return false;
+  try{if((await m.hd.requestPermission({mode:"read"}))!=="granted")return false}catch(e){return false}
+  await mapLees(key);return m.stand==="ok";
+}
+async function mapKies(key){
+  const m=MAP[key],ander=MAP[key==="map"?"oefeningen":"map"];let hd;
+  try{hd=await window.showDirectoryPicker({id:key==="map"?"bladmuziek":key,mode:"read"})}catch(e){if(e.name!=="AbortError")alert("Map openen mislukt: "+e.message);return}
+  try{if(ander.hd&&await hd.isSameEntry(ander.hd)&&!confirm(`Let op: "${hd.name}" is al gekoppeld bij ${ander.soort}. Toch gebruiken?`))return}catch(e){}
+  if(key==="map"){const out=[];
+    try{await walk(hd,"",out,m.re)}catch(e){return alert("Map lezen mislukt: "+e.message)}
+    if(!confirm(`Map "${hd.name}" met ${out.length} PDF's koppelen?\n\nJe leerlingen zien daarna de titels (de bestandsnamen). De PDF's zelf zien ze niet.`))return}
+  if(m.bezig)await m.bezig;
+  m.hd=hd;m.files=[];m.nieuwer=new Map();m.weg=0;await idbPut(key,hd);await mapLees(key,true);
+}
+/* Titellijst online gelijk maken aan de map. Verdwijnt er ineens veel, dan eerst vragen. */
+async function syncTitels(akkoord){
+  const m=MAP.map,want=new Map(m.files.map(f=>[bronVan(f),titelVan(f)])),have=new Set(st.catalog.map(c=>c.bron));
+  const nieuw=[...want].filter(([b])=>!have.has(b)).map(([bron,naam])=>({bron,naam}));
+  for(let i=0;i<nieuw.length;i+=400){const {error}=await sb.from("catalog").upsert(nieuw.slice(i,i+400),{onConflict:"bron",ignoreDuplicates:true});if(error)throw error}
+  const weg=st.catalog.filter(c=>!want.has(c.bron)).map(c=>c.id);m.weg=0;
+  if(weg.length>10&&weg.length>st.catalog.length*.2&&!akkoord)m.weg=weg.length;
+  else for(let i=0;i<weg.length;i+=80){const {error}=await sb.from("catalog").delete().in("id",weg.slice(i,i+80));if(error)throw error}
+  if(nieuw.length||weg.length)st.catalog=await alleRijen("catalog","*");
+}
+/* Welke bestanden in de map zijn nieuwer dan de versie die online staat? */
+async function zoekNieuwer(key){
+  const m=MAP[key],per=new Map(),bron=new Map(m.files.map(f=>[bronVan(f),f]));m.nieuwer=new Map();
+  m.files.forEach(f=>{const k=sleutel(titelVan(f));per.set(k,[...(per.get(k)||[]),f])});
+  for(const r of (key==="map"?st.sheets:st.exercises)){if(!r.pad)continue;
+    const c=key==="map"&&st.catalog.find(x=>x.sheet_id===r.id),l=per.get(sleutel(r.titel||r.naam))||[];
+    const f=(c&&bron.get(c.bron))||(l.length===1?l[0]:null);if(!f)continue;
+    try{const file=await f.handle.getFile();if(file.lastModified>(r.bron_mod||Date.parse(r.created_at))+1000)m.nieuwer.set(r.id,f)}catch(e){}}
+}
+const tijdNL=d=>d.toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"});
+function mapTekst(key){
+  const m=MAP[key],n=m.hd?`<b>${esc(m.hd.name)}</b>`:"";
+  return {laden:"Laden…",kanniet:"Een map koppelen kan alleen in Chrome of Edge.",geen:"Nog geen map gekoppeld.",
+    slot:`${n} is gekoppeld. Chrome vraagt nog één keer je toestemming.`,weg:`${n} is niet te vinden. Verplaatst of hernoemd? Kies hem opnieuw.`,
+    ok:`${n} · ${m.files.length} bestanden · ingelezen om ${m.tijd?tijdNL(m.tijd):""}`}[m.stand];
+}
+function mapBalk(key){
+  const m=MAP[key];
+  return `<div><div class="mut">📁 Gekoppelde map voor ${m.soort.toLowerCase()}</div><div>${mapTekst(key)}</div>${m.fout?`<div class="err">${esc(m.fout)}</div>`:""}${m.weg?`<div class="err">${m.weg} titels staan niet meer in deze map. <button class="sm" data-act="titelsweg">Haal ze ook uit de lijst</button></div>`:""}</div>
+    ${m.stand==="slot"?`<button class="sm pri" data-act="mapopen" data-id="${key}">Open map</button>`:""}${m.stand==="ok"?`<button class="sm" data-act="maplees" data-id="${key}">Opnieuw inlezen</button>`:""}${m.stand==="kanniet"||m.stand==="laden"?"":`<button class="sm ${m.hd?"":"pri"}" data-act="mapkies" data-id="${key}">${m.hd?"Andere map":"Kies map"}</button>`}`;
+}
+const mapLijn=()=>Object.keys(MAP).map(k=>{const m=MAP[k];return `<button class="maplijn" data-act="maptab" data-id="${m.tab}">📁 ${m.soort}: ${m.stand==="ok"?esc(m.hd.name):m.stand==="slot"?esc(m.hd.name)+" (openen)":m.stand==="weg"?"map niet gevonden":m.stand==="laden"?"…":"geen map"}</button>`}).join("");
+function toonMap(key){
+  document.querySelectorAll(`[data-map="${key}"]`).forEach(x=>x.innerHTML=mapBalk(key));
+  if($("mapLijn"))$("mapLijn").innerHTML=mapLijn();
+}
+let laatstGelezen=0;
+window.addEventListener("focus",()=>{if(TOKEN||Date.now()-laatstGelezen<5000)return;laatstGelezen=Date.now();Object.keys(MAP).forEach(k=>{if(MAP[k].stand==="ok")mapLees(k)})});
+
+/* PDF van een nummer online zetten als dat nog niet zo is. Geeft de bladmuziek terug, of null als het bestand er niet is. */
+async function sheetVoor(cat){
+  if(cat.sheet_id&&sheetOf(cat.sheet_id))return sheetOf(cat.sheet_id);
+  let sh=st.sheets.find(b=>sleutel(b.titel)===sleutel(cat.naam));
+  if(!sh){
+    const f=MAP.map.files.find(x=>bronVan(x)===cat.bron);if(!f)return null;
+    const file=await f.handle.getFile(),pad=await uploadFile(file);
+    const {data,error}=await sb.from("sheets").insert({titel:cat.naam,pad,bron_mod:file.lastModified}).select().single();if(error)throw error;
+    st.sheets.push(data);sh=data;
+  }
+  const {error}=await sb.from("catalog").update({sheet_id:sh.id}).eq("id",cat.id);if(error)throw error;
+  cat.sheet_id=sh.id;return sh;
+}
+const catVoorSong=x=>st.catalog.find(c=>c.id===x.catalog_id)||(k=>st.catalog.find(c=>{const s=sleutel(c.naam);return s===sleutel(x.titel)||s===k}))(sleutel((x.artiest||"")+" "+x.titel));
+/* Nummer bij een leerling zetten; staat het er al, dan bijwerken. status leeg = van wens naar bezig, anders zo laten. */
+async function zetNummer(student,n,status){
+  const {data,error}=await sb.from("songs").select("*").eq("student_id",student);if(error)throw error;
+  const k=sleutel((n.artiest||"")+" "+n.titel);
+  const er=data.find(x=>(n.song&&x.id===n.song)||(n.cat&&x.catalog_id===n.cat))||data.find(x=>sleutel(x.titel)===k||sleutel((x.artiest||"")+" "+x.titel)===k);
+  const r=er?await sb.from("songs").update({status:status||(er.status==="wens"?"bezig":er.status),aangedragen:false,sheet_id:er.sheet_id||n.sheet||null,catalog_id:er.catalog_id||n.cat||null}).eq("id",er.id)
+    :await sb.from("songs").insert({student_id:student,titel:n.titel,artiest:n.artiest||"",status:status||"bezig",sheet_id:n.sheet||null,catalog_id:n.cat||null});
+  if(r.error)throw r.error;
+  return er?.sheet_id||n.sheet||null;
+}
+async function vervang(tabel,id,file){
+  const r=(tabel==="sheets"?st.sheets:st.exercises).find(x=>x.id===id);if(!r)return;
+  const pad=await uploadFile(file),{error}=await sb.from(tabel).update({pad,bron_mod:file.lastModified}).eq("id",id);if(error)throw error;
+  if(r.pad)await sb.storage.from("pdf").remove([r.pad]);
+  r.pad=pad;r.bron_mod=file.lastModified;MAP[tabel==="sheets"?"map":"oefeningen"].nieuwer.delete(id);
+}
+const versieKnop=(key,id)=>`${MAP[key].nieuwer.has(id)?`<button class="sm pri" data-act="nieuwer" data-soort="${key}" data-id="${id}">Nieuwe versie gebruiken</button>`:""}<button class="sm" data-act="vervang" data-soort="${key}" data-id="${id}">Vervang</button>`;
+
+/* ---- Alle nummers en oefeningen ---- */
 function nummers(){
-  const m=new Map();
-  st.allSongs.forEach(x=>{const k=norm((x.artiest||"")+" "+x.titel);let g=m.get(k);
-    if(!g){g={titel:x.titel,artiest:x.artiest,link:null,sheet:null,leden:[]};m.set(k,g)}
+  const uit=st.catalog.map(c=>({cat:c,titel:c.naam,artiest:"",link:null,sheet:c.sheet_id,leden:[]})),op=new Map(uit.map(g=>[g.cat.id,g])),per=new Map(uit.map(g=>[sleutel(g.titel),g]));
+  st.allSongs.forEach(x=>{const k=sleutel((x.artiest||"")+" "+x.titel);let g=op.get(x.catalog_id)||per.get(k)||per.get(sleutel(x.titel));
+    if(!g){g={cat:null,titel:x.titel,artiest:x.artiest,link:null,sheet:null,leden:[]};uit.push(g);per.set(k,g)}
     if(!g.link&&x.link)g.link=x.link;if(!g.sheet&&x.sheet_id)g.sheet=x.sheet_id;
-    g.leden.push({naam:x.students?.naam||"?",status:x.status})});
-  return [...m.values()].sort((a,b)=>norm(a.artiest+" "+a.titel).localeCompare(norm(b.artiest+" "+b.titel)));
+    g.leden.push({id:x.student_id,naam:x.students?.naam||"?",status:x.status})});
+  const nm=g=>norm(g.artiest+" "+g.titel).trim();
+  return uit.sort((a,b)=>nm(a).localeCompare(nm(b)));
 }
+const catKeus=(sel,attr,label)=>`<select ${attr} aria-label="${label}"><option value="">Kies categorie</option>${CATS.map(c=>`<option ${c===sel?"selected":""}>${c}</option>`).join("")}</select>`;
 function rijenOef(q){
-  const l=st.exercises.filter(e=>(st.cat==="Alle"||e.cat===st.cat)&&norm(e.naam).includes(norm(q)));
+  const l=st.exercises.filter(e=>(st.cat==="Alle"||e.cat===st.cat)&&past(q,e.naam));
   return l.map(e=>{const n=st.allStat.filter(r=>r.exercise_id===e.id).length;
-    return `<div class="item"><div>${esc(e.naam)}<div class="mut">${esc(e.cat)} · vrij bij ${n} van ${st.students.length} leerlingen</div></div><div class="row">${e.pad?fileLink(e.pad,null,"Bestand"):`<span class="mut">geen bestand</span>`}<button class="x" data-delex="${e.id}" aria-label="Verwijder ${esc(e.naam)} voor iedereen">×</button></div></div>`}).join("")||`<p class="mut">Niets gevonden.</p>`;
+    return `<div class="item" style="flex-wrap:wrap"><div style="flex:1 1 200px">${esc(e.naam)}<div class="mut">vrij bij ${n} van ${st.students.length} leerlingen</div></div><div class="row"><select data-excat="${e.id}" aria-label="Categorie ${esc(e.naam)}">${CATS.map(c=>`<option ${c===e.cat?"selected":""}>${c}</option>`).join("")}</select>${e.pad?fileLink(e.pad,null,"Bestand"):`<span class="mut">geen bestand</span>`}${versieKnop("oefeningen",e.id)}<button class="x" data-act="delex" data-id="${e.id}" aria-label="Verwijder ${esc(e.naam)} voor iedereen">×</button></div></div>`}).join("")||`<p class="mut">Niets gevonden.</p>`;
 }
+let numNu=[];
 function rijenNum(q){
-  const l=nummers().filter(g=>norm(g.artiest+" "+g.titel).includes(norm(q)));
-  return l.map(g=>{const b=sheetOf(g.sheet);
-    return `<div class="item"><div>${esc(g.titel)}<div class="mut">${esc(g.artiest)}${g.link?` · ${songLink(g.link)}`:""}</div>
-    <div style="margin-top:4px">${g.leden.map(m=>`<span class="chip">${esc(m.naam)} · ${esc((SONGST.find(x=>x[0]===m.status)||[0,m.status])[1])}</span>`).join(" ")}</div></div>
-    <div class="row">${b?fileLink(b.pad,b.url,"Bladmuziek"):`<span class="mut">geen bladmuziek</span>`}</div></div>`}).join("")||`<p class="mut">Niets gevonden.</p>`;
+  const l=nummers().filter(g=>past(q,g.artiest+" "+g.titel));numNu=l.slice(0,st.aMax);
+  return numNu.map((g,i)=>{const b=sheetOf(g.sheet);
+    return `<div class="item" style="flex-wrap:wrap"><div style="flex:1 1 220px">${esc(g.titel)}<div class="mut">${esc(g.artiest)}${g.link?` ${songLink(g.link)}`:""} ${b?"PDF staat online":g.cat?"PDF alleen in je map":"geen PDF"}${g.cat&&!g.cat.zichtbaar?" · verborgen voor leerlingen":""}</div>
+    ${g.leden.length?`<div style="margin-top:4px">${g.leden.map(m=>`<span class="chip">${esc(m.naam)} · ${esc((SONGST.find(x=>x[0]===m.status)||[0,m.status])[1])}</span>`).join(" ")}</div>`:""}</div>
+    <div class="row">${b?fileLink(b.pad,b.url,"Bladmuziek")+versieKnop("map",b.id):""}${g.cat?`<button class="sm" data-act="zicht" data-id="${g.cat.id}">${g.cat.zichtbaar?"Verberg":"Toon"}</button>`:""}<button class="sm pri" data-act="geef" data-id="${i}">Geef aan leerling</button></div></div>`}).join("")
+    +(l.length>numNu.length?`<button class="sm" data-act="ameer" style="margin-top:10px">Toon meer (${l.length-numNu.length})</button>`:"")||`<p class="mut">Niets gevonden.</p>`;
 }
+function verversAlles(){
+  if(st.view!=="alles"||!$("aLijst"))return;
+  const q=$("aZoek").value;$("aLijst").innerHTML=st.atab==="num"?rijenNum(q):rijenOef(q);bindExCat();
+  if($("oLijst"))toonOefMap();
+  document.querySelectorAll("[data-atab]").forEach(b=>b.textContent=b.dataset.atab==="num"?`Nummers (${nummers().length})`:`Oefeningen (${st.exercises.length})`);
+}
+const oefToevoegen=()=>`<div class="card"><h3>Oefening toevoegen</h3><p class="mut">Kies eerst een categorie en sleep dan één of meer bestanden (PDF of foto van handgeschreven werk).</p>
+    <div class="grid2" style="margin-top:8px">${catKeus("",`id="upCat"`,"Categorie")}<label class="drop" id="dropEx">Sleep bestanden hier of <u>kies bestanden</u><input type="file" accept="application/pdf,image/*" multiple id="fileEx" hidden></label></div>
+    <form id="fOefNaam" class="row" style="margin-top:10px"><input name="n" placeholder="Of alleen een naam, zonder bestand" aria-label="Naam oefening" style="flex:1"><button>Toevoegen</button></form><p id="upm" class="mut"></p></div>`;
 function tAlles(){
-  const nn=nummers().length;
-  const tabs=[["oef","Oefeningen ("+st.exercises.length+")"],["num","Nummers ("+nn+")"]];
-  const kop=`<h2 class="big">Alle oefeningen en nummers</h2>
+  const tabs=[["num","Nummers ("+nummers().length+")"],["oef","Oefeningen ("+st.exercises.length+")"]];
+  const kop=`<h2 class="big">Alle nummers en oefeningen</h2>
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-atab="${k}" aria-selected="${st.atab===k}">${l}</button>`).join("")}</div>`;
-  if(st.atab==="num")return kop+`<p class="mut">Alle nummers van al je leerlingen, per nummer samengevoegd. Toevoegen of verwijderen doe je bij de leerling zelf.</p>
-    <input id="aZoek" placeholder="Zoek nummer of artiest" aria-label="Zoek nummer of artiest" style="margin:8px 0"><div class="card" id="aLijst">${rijenNum("")}</div>`;
-  return kop+`<div class="card"><h3>Oefening toevoegen</h3><p class="mut">Sleep één of meer bestanden (PDF of foto van handgeschreven werk). Elk bestand wordt een oefening in de gekozen categorie.</p>
-    <div class="grid2" style="margin-top:8px"><select id="upCat" aria-label="Categorie">${CATS.map(c=>`<option>${c}</option>`).join("")}</select><label class="drop" id="dropEx">Sleep bestanden hier of <u>kies bestanden</u><input type="file" accept="application/pdf,image/*" multiple id="fileEx" hidden></label></div>
-    <form id="fOefNaam" class="row" style="margin-top:10px"><input name="n" placeholder="Of alleen een naam, zonder bestand" aria-label="Naam oefening" style="flex:1"><button>Toevoegen</button></form><p id="upm" class="mut"></p></div>
-  <div class="card"><h3>Uit je oefeningenmap</h3><p class="mut">Zoek in een map op je computer en kies per bestand. Alleen wat je kiest wordt geüpload. Een submap met de naam van een categorie (zoals Fills) kiest die categorie vooraf. Je kunt de map later wisselen.</p>
-    <div class="row" style="margin-top:8px"><button id="oBtn" class="sm">${st.folderOef.length?`Andere map kiezen (${st.folderOef.length} bestanden)`:"Koppel oefeningenmap"}</button><button id="oScan" class="sm" ${st.folderOef.length?"":"hidden"}>Opnieuw inlezen</button><input type="file" id="oDirIn" webkitdirectory multiple hidden><span id="oMsg" class="mut"></span></div>
-    <input id="oZoek" placeholder="Zoek in de map" aria-label="Zoek in de map" style="margin:8px 0"><div id="oLijst"></div></div>
+  if(st.atab==="num")return kop+`<div class="map" data-map="map">${mapBalk("map")}</div>
+    <p class="mut">Zet je een nieuwe PDF in deze map, dan verschijnt hij hier vanzelf als je de app weer opent. Leerlingen zien de titels; de PDF pas als jij het nummer geeft.</p>
+    <label class="drop" id="dropNum" style="margin:10px 0">Nummer dat niet in je map staat? Sleep de PDF hier of <u>kies een bestand</u><input type="file" accept="application/pdf,image/*" id="fileNum" hidden></label><p id="nMsg" class="mut"></p>
+    <input id="aZoek" type="search" placeholder="Zoek nummer of artiest" aria-label="Zoek nummer of artiest" style="margin:8px 0"><div class="card" id="aLijst">${rijenNum("")}</div>`;
+  return kop+`<div class="map" data-map="oefeningen">${mapBalk("oefeningen")}</div>
+  <div class="card" id="oKaart"><h3>Nieuw in je map</h3><p class="mut">Een submap met de naam van een categorie (zoals Fills) kiest die categorie vanzelf.</p><div id="oLijst"></div><p id="oMsg" class="mut"></p></div>
+  ${oefToevoegen()}
   <div class="row" style="margin-bottom:8px">${["Alle",...CATS].map(c=>`<button class="chip ${st.cat===c?"on":""}" data-cat="${c}">${c}</button>`).join("")}</div>
-  <input id="aZoek" placeholder="Zoek oefening" aria-label="Zoek oefening" style="margin:0 0 8px"><div class="card" id="aLijst">${rijenOef("")}</div>`;
+  <input id="aZoek" type="search" placeholder="Zoek oefening" aria-label="Zoek oefening" style="margin:0 0 8px"><div class="card" id="aLijst">${rijenOef("")}</div>`;
+}
+/* Nieuwe oefeningen uit de map */
+const submapCat=f=>{const d=f.rel.split("/").map(norm);return CATS.find(c=>d.includes(norm(c)))||""};
+const oefCat=f=>st.ocat[bronVan(f)]??submapCat(f);
+const nieuweOef=()=>{const er=new Set(st.exercises.map(e=>sleutel(e.naam)));return MAP.oefeningen.files.filter(f=>!er.has(sleutel(titelVan(f))))};
+function toonOefMap(){
+  const n=nieuweOef(),zonder=n.filter(f=>!oefCat(f)).length,met=n.length-zonder;$("oKaart").hidden=MAP.oefeningen.stand!=="ok";
+  $("oLijst").innerHTML=!n.length?`<p class="mut">Alles uit je map staat al in de lijst.</p>`:
+    `<div class="row" style="margin:8px 0">${zonder?`<span class="mut">${zonder} zonder categorie, zet allemaal op</span>${catKeus("",`id="oAlleCat"`,"Categorie voor alle bestanden zonder categorie")}`:""}${met?`<button class="sm pri" data-act="oefall">Voeg ${met===1?"1 oefening":met+" oefeningen"} toe</button>`:""}</div>`
+    +n.slice(0,40).map(f=>`<div class="item"><div>${esc(titelVan(f))}<div class="mut">${esc(f.rel)}</div></div>${catKeus(oefCat(f),`data-ocat="${esc(bronVan(f))}"`,"Categorie "+esc(titelVan(f)))}</div>`).join("")+(n.length>40?`<p class="mut">En nog ${n.length-40}.</p>`:"");
+  document.querySelectorAll("[data-ocat]").forEach(s=>s.onchange=()=>{st.ocat[s.dataset.ocat]=s.value;toonOefMap()});
+  const a=$("oAlleCat");if(a)a.onchange=()=>{n.filter(f=>!oefCat(f)).forEach(f=>st.ocat[bronVan(f)]=a.value);toonOefMap()};
+}
+async function voegOefUitMap(f,cat){
+  const file=await f.handle.getFile(),pad=await uploadFile(file);
+  const {data,error}=await sb.from("exercises").insert({naam:titelVan(f),cat,pad,bron_mod:file.lastModified}).select().single();if(error)throw error;
+  st.exercises.push(data);return data;
+}
+/* Nummer aan één of meer leerlingen geven */
+function geefDlg(g){
+  const heeft=new Set((g.leden||[]).map(x=>x.id));
+  dlg.innerHTML=`<h3>Nummer geven</h3><form id="fGeef"><label style="display:block;margin-top:10px">Titel<input name="t" required value="${esc([g.artiest,g.titel].filter(Boolean).join(" - "))}" ${g.file?"":"readonly"}></label>
+    <label style="display:block;margin-top:10px">Zet op <select name="st">${SONGST.map(([k,l])=>`<option value="${k}" ${k==="bezig"?"selected":""}>${l}</option>`).join("")}</select></label>
+    <div style="margin:10px 0;max-height:45vh;overflow:auto">${st.students.map(s=>`<label class="item" style="justify-content:flex-start;cursor:pointer"><input type="checkbox" name="s" value="${s.id}" style="width:22px;height:22px"> ${esc(s.naam)}${heeft.has(s.id)?` <span class="mut">heeft dit nummer al</span>`:""}</label>`).join("")||`<p class="mut">Nog geen leerlingen.</p>`}</div>
+    <div class="row"><button class="pri">Geef nummer</button><button type="button" id="gx">Annuleer</button><span id="gm" class="mut"></span></div></form>`;
+  $("gx").onclick=()=>dlg.close();
+  $("fGeef").onsubmit=async e=>{e.preventDefault();const f=e.target,ids=[...f.querySelectorAll("[name=s]:checked")].map(x=>x.value),meld=t=>$("gm").textContent=t,knop=f.querySelector("button.pri");
+    if(!ids.length)return meld("Kies minstens één leerling.");
+    knop.disabled=true;meld("Bezig…");
+    try{
+      let sh=sheetOf(g.sheet)||null;const titel=f.elements.t.value.trim();
+      if(!sh&&g.cat){await mapOpen("map");sh=await sheetVoor(g.cat)}
+      if(!sh&&g.file){const pad=await uploadFile(g.file);const {data,error}=await sb.from("sheets").insert({titel,pad,bron_mod:g.file.lastModified}).select().single();if(error)throw error;st.sheets.push(data);sh=data;g.sheet=data.id}
+      for(const id of ids)await zetNummer(id,{titel:g.file?titel:g.titel,artiest:g.file?"":g.artiest,cat:g.cat?.id,sheet:sh?.id},f.elements.st.value);
+      dlg.close();await laadBib();verversAlles();
+      if(!sh)alert("Het nummer is gegeven, maar zonder PDF: het bestand is niet gevonden in je map.");
+    }catch(x){knop.disabled=false;meld("Mislukt: "+x.message)}};
+  dlg.showModal();
 }
 
+
 /* ---- Lessen ---- */
-function tLes(s){
-  const vorige=st.lessons[0];
-  return `${vorige&&vorige.volgende?`<div class="card hot"><div class="mut">Afgesproken bij de vorige les (${esc(nlDate(vorige.datum))})</div><h3 style="margin-top:4px">${esc(vorige.volgende)}</h3></div>`:""}
-  <form class="card" id="fLes"><h3>Les van vandaag</h3>
-    <div class="grid2" style="margin-top:10px"><label>Datum<input type="date" name="d" value="${today()}"></label><label>Volgende keer<input name="v" id="lesV" placeholder="Wat doen we volgende les?"></label></div>
-    <label style="display:block;margin-top:10px">Notitie (ziet de leerling)<textarea name="n" id="lesN" placeholder="Wat hebben we gedaan?"></textarea></label>
-    <div style="margin-top:8px"><span class="mut">Bladmuziek en oefeningen bij deze les</span><div id="selChips"></div><div id="sugChips"></div><button type="button" class="sm" id="zoekBlad">Zoek bladmuziek</button></div>
-    <div class="priv"><b>🔒 Privé: alleen jij ziet dit</b><textarea name="p" placeholder="Privénotitie. Komt nooit op de leerlingpagina of in een bericht." aria-label="Privénotitie" style="min-height:70px"></textarea></div>
-    <div class="row" style="margin-top:10px"><button class="pri">Opslaan</button><span id="lm" class="mut"></span></div></form>
-  <div class="card"><h3 style="margin-bottom:10px">Eerdere lessen</h3>${st.lessons.map(l=>`<div class="les"><b>${esc(nlDate(l.datum))}</b><div style="white-space:pre-wrap">${esc(l.notitie)}</div>${l.volgende?`<div class="mut">Volgende keer: ${esc(l.volgende)}</div>`:""}
-    ${(l.lesson_items||[]).map(i=>{const e=i.exercise_id&&exOf(i.exercise_id),b=i.sheet_id&&sheetOf(i.sheet_id);const t=e?e.naam:b?b.titel:"";return t?`<span class="chip">${esc(t)}</span>`:""}).join("")}
-    ${privTekst(l)?`<div class="priv"><b>🔒 Privé</b><div style="white-space:pre-wrap">${esc(privTekst(l))}</div></div>`:""}<div><button class="sm" data-dell="${l.id}" style="margin-top:6px">Verwijderen</button></div></div>`).join("")||`<p class="mut">Nog geen lessen.</p>`}</div>`;
+/* Concept: wat je typt blijft in deze browser staan tot je opslaat */
+const conceptSleutel=(s,edit)=>"llv-concept:"+s+":"+(edit||"nieuw");
+function conceptLees(s,edit){try{return JSON.parse(localStorage.getItem(conceptSleutel(s,edit)))}catch(e){return null}}
+function conceptWis(s,edit){try{localStorage.removeItem(conceptSleutel(s,edit))}catch(e){}}
+function conceptBewaar(){
+  const f=$("fLes");if(!f||f.dataset.opslaan)return;const e=f.elements,c={d:e.d.value,v:e.v.value,n:e.n.value,p:e.p.value,sel:st.sel};
+  if(!st.edit&&!c.v.trim()&&!c.n.trim()&&!c.p.trim()&&!c.sel.length)return conceptWis(st.cur,null);
+  try{localStorage.setItem(conceptSleutel(st.cur,st.edit),JSON.stringify(c));$("lm").textContent="Concept bewaard"}catch(x){$("lm").textContent="Let op: concept bewaren lukt niet"}
 }
+const itemsVan=l=>(l.lesson_items||[]).map(i=>{const e=i.exercise_id&&exOf(i.exercise_id),b=i.sheet_id&&sheetOf(i.sheet_id);return e?{type:"oefening",id:e.id,titel:e.naam,item:i.id}:b?{type:"bladmuziek",id:b.id,titel:b.titel,item:i.id}:null}).filter(Boolean);
+function tLes(s){
+  const ed=st.edit&&st.lessons.find(l=>l.id===st.edit);if(!ed)st.edit=null;
+  const c=conceptLees(s.id,st.edit),vorige=st.lessons[0];
+  const w=c||(ed?{d:ed.datum,v:ed.volgende,n:ed.notitie,p:privTekst(ed),sel:itemsVan(ed)}:{d:today(),v:"",n:"",p:"",sel:[]});
+  st.sel=w.sel||[];const mel=st.melding;st.melding="";
+  return `${mel?`<div class="card hot" role="status">${esc(mel)}</div>`:""}${!ed&&vorige&&vorige.volgende?`<div class="card hot"><div class="mut">Afgesproken bij de vorige les (${esc(nlDate(vorige.datum))})</div><h3 style="margin-top:4px">${esc(vorige.volgende)}</h3></div>`:""}
+  <form class="card" id="fLes" autocomplete="off"><h3>${ed?"Les aanpassen":"Les van vandaag"}</h3>
+    <p class="mut">Typ <b>#</b> voor een nummer of <b>@</b> voor een oefening. Bij opslaan ziet de leerling ze meteen, met PDF.</p>
+    <div class="grid2" style="margin-top:10px"><label>Datum<input type="date" name="d" value="${esc(w.d)}"></label><div><label>Volgende keer<input name="v" id="lesV" value="${esc(w.v)}" placeholder="Wat doen we volgende les?"></label><div id="pickV"></div></div></div>
+    <label style="display:block;margin-top:10px">Notitie (ziet de leerling)<textarea name="n" id="lesN" placeholder="Wat hebben we gedaan? Bijvoorbeeld: #seven nation">${esc(w.n)}</textarea></label><div id="pickN"></div>
+    <div style="margin-top:8px"><span class="mut">Nummers en oefeningen bij deze les</span><div id="selChips"></div><div id="sugChips"></div><button type="button" class="sm" id="zoekBlad">Zoek bladmuziek</button></div>
+    <div class="priv"><b>🔒 Privé: alleen jij ziet dit</b><textarea name="p" placeholder="Privénotitie. Komt nooit op de leerlingpagina of in een bericht." aria-label="Privénotitie" style="min-height:70px">${esc(w.p)}</textarea></div>
+    <div class="row" style="margin-top:10px"><button class="pri">Opslaan</button>${ed?`<button type="button" id="edX">Annuleer</button>`:""}<span id="lm" class="mut" role="status">${c?"Concept teruggezet":""}</span></div></form>
+  <div class="card"><h3 style="margin-bottom:10px">Eerdere lessen</h3>${st.lessons.map(l=>`<div class="les"><b>${esc(nlDate(l.datum))}</b><div style="white-space:pre-wrap">${esc(l.notitie)}</div>${l.volgende?`<div class="mut">Volgende keer: ${esc(l.volgende)}</div>`:""}
+    ${itemsVan(l).map(i=>`<span class="chip">${esc(i.titel)}</span>`).join("")}
+    ${privTekst(l)?`<div class="priv"><b>🔒 Privé</b><div style="white-space:pre-wrap">${esc(privTekst(l))}</div></div>`:""}<div class="row" style="margin-top:6px"><button class="sm" data-edl="${l.id}">Aanpassen</button><button class="sm" data-dell="${l.id}">Verwijderen</button></div></div>`).join("")||`<p class="mut">Nog geen lessen.</p>`}</div>`;
+}
+const zelfde=(a,b)=>a.type===b.type&&(a.id&&b.id?a.id===b.id:sleutel(a.titel)===sleutel(b.titel));
+/* Kiezer bij # en @ */
+function zoekKeuzes(teken,q){
+  if(teken==="@"){
+    const l=zoekLijst(q,st.exercises,e=>e.naam).slice(0,7).map(e=>({type:"oefening",id:e.id,titel:e.naam,sub:e.cat+(stOf(e.id)==="vergrendeld"?", wordt vrijgegeven":", "+stOf(e.id))}));
+    const m=zoekLijst(q,nieuweOef(),titelVan).slice(0,4).map(f=>{const c=oefCat(f);return{type:"oefening",bron:bronVan(f),cat:c,titel:titelVan(f),sub:c?c+", uit je map":"in je map, kies eerst een categorie bij Alle oefeningen",uit:!c}});
+    return [...l,...m];
+  }
+  const gezien=new Set(),uit=[],erbij=x=>{const k=sleutel(x.titel);if(!gezien.has(k)){gezien.add(k);uit.push(x)}};
+  zoekLijst(q,st.songs,x=>x.artiest+" "+x.titel).forEach(x=>{const c=catVoorSong(x),t=[x.artiest,x.titel].filter(Boolean).join(" - ");erbij({type:"nummer",song:x.id,cat:c?.id,sheet:x.sheet_id,titel:t,kort:x.titel,artiest:x.artiest,sub:"staat al bij deze leerling"})});
+  zoekLijst(q,st.catalog,c=>c.naam).sort((a,b)=>norm(b.naam).startsWith(norm(q))-norm(a.naam).startsWith(norm(q))).slice(0,12).forEach(c=>erbij({type:"nummer",cat:c.id,sheet:c.sheet_id,titel:c.naam,kort:c.naam,sub:c.sheet_id?"PDF staat online":"PDF uit je map"}));
+  zoekLijst(q,st.sheets,b=>b.titel).slice(0,8).forEach(b=>erbij({type:"nummer",sheet:b.id,titel:b.titel,kort:b.titel,sub:"PDF staat online"}));
+  const l=uit.slice(0,8);
+  if(q.trim().length>1&&!l.some(x=>sleutel(x.titel)===sleutel(q)))l.push({type:"nummer",titel:q.trim(),kort:q.trim(),sub:"nieuw nummer toevoegen, nog zonder PDF",nieuw:true});
+  return l;
+}
+function kiezer(veld,plek){
+  let l=[],i=0,start=-1,dicht=-1;
+  const sluit=()=>{l=[];plek.innerHTML="";veld.removeAttribute("aria-expanded")};
+  const teken=()=>{plek.innerHTML=l.length?`<div class="pick" role="listbox">${l.map((x,n)=>`<button type="button" role="option" tabindex="-1" data-n="${n}" aria-selected="${n===i}" ${x.uit?"disabled":""}>${x.nieuw?"+ ":""}${esc(x.titel)} <span class="mut">${esc(x.sub)}</span></button>`).join("")}</div>`:"";
+    plek.querySelectorAll("[data-n]").forEach(b=>{b.onmousedown=e=>e.preventDefault();b.onclick=()=>pak(+b.dataset.n)})};
+  const kijk=()=>{
+    const voor=veld.value.slice(0,veld.selectionStart),m=/(?:^|\s)([#@])([^\s#@][^#@\n]{0,40})?$/.exec(voor);
+    if(!m)return sluit();
+    const q=m[2]||"";start=voor.length-q.length-1;if(start===dicht)return sluit();
+    l=zoekKeuzes(m[1],q);
+    if(q.split(/\s+/).length>6||(!l.length&&/\s/.test(q)))return sluit();
+    i=l.findIndex(x=>!x.uit&&!x.nieuw);
+    if(!l.length){plek.innerHTML=`<div class="pick"><p class="mut">Niets gevonden.</p></div>`;return}
+    veld.setAttribute("aria-expanded","true");teken();
+  };
+  const pak=async n=>{
+    const x=l[n];if(!x||x.uit)return;const eind=veld.selectionStart;
+    veld.value=veld.value.slice(0,start)+x.titel+" "+veld.value.slice(eind).replace(/^ /,"");
+    const p=start+x.titel.length+1;veld.focus();veld.setSelectionRange(p,p);sluit();
+    const {sub,uit,nieuw,...keus}=x;if(!st.sel.some(y=>zelfde(y,keus)))st.sel.push(keus);
+    refreshChips();conceptBewaar();
+    /* toestemming voor de map nu vragen: dat mag alleen direct na een klik of toets */
+    if(x.type==="nummer"&&x.cat&&!x.sheet&&MAP.map.stand==="slot")await mapOpen("map");
+  };
+  veld.addEventListener("input",()=>{dicht=-1;kijk()});veld.addEventListener("click",kijk);veld.addEventListener("blur",()=>setTimeout(sluit,150));
+  veld.addEventListener("keydown",e=>{if(!l.length||e.isComposing)return;
+    const stap=d=>{e.preventDefault();let n=i;for(let k=0;k<l.length;k++){n=(n+d+l.length)%l.length;if(!l[n].uit){i=n;break}}teken()};
+    if(e.key==="ArrowDown")stap(1);else if(e.key==="ArrowUp")stap(-1);
+    else if((e.key==="Enter"||e.key==="Tab")&&i>=0){e.preventDefault();pak(i)}
+    else if(e.key==="Escape"){e.preventDefault();dicht=start;sluit()}});
+}
+/* Gekozen nummers en oefeningen verwerken. Geeft een lijst met meldingen als iets niet lukte. */
+async function verwerkKeuzes(les,student,keuzes){
+  const mis=[];
+  for(const x of keuzes){
+    try{
+      const rij={lesson_id:les};
+      if(x.type==="oefening"){
+        let id=x.id;
+        if(!id){const f=MAP.oefeningen.files.find(y=>bronVan(y)===x.bron);if(!f)throw new Error("bestand niet gevonden in je map");id=(await voegOefUitMap(f,x.cat)).id}
+        const {error}=await sb.from("exercise_status").upsert({student_id:student,exercise_id:id,status:"vrijgegeven",updated_at:new Date().toISOString()},{onConflict:"student_id,exercise_id",ignoreDuplicates:true});if(error)throw error;
+        rij.exercise_id=id;
+      }else if(x.type==="nummer"){
+        const cat=st.catalog.find(c=>c.id===x.cat);let sh=x.sheet||null,fout=null;
+        if(!sh&&cat){try{sh=(await sheetVoor(cat))?.id||null}catch(e){fout=e.message}}
+        sh=await zetNummer(student,{titel:x.kort||x.titel,artiest:x.artiest,cat:cat?.id,sheet:sh,song:x.song});
+        if(!sh){if(cat)mis.push(`${x.titel}: staat bij de leerling, maar zonder PDF (${fout||"open je map en koppel hem bij Nummers"})`);continue}
+        rij.sheet_id=sh;
+      }else rij.sheet_id=x.id;
+      const {error}=await sb.from("lesson_items").insert(rij);if(error)throw error;
+    }catch(e){mis.push(x.titel+": "+e.message)}
+  }
+  return mis;
+}
+async function lesOpslaan(fl,s){
+  const el=fl.elements,n=el.n.value.trim(),v=el.v.value.trim(),p=el.p.value.trim(),edit=st.edit,sel=[...st.sel],d=el.d.value||today();
+  if(!n&&!v&&!p&&!sel.length)return;
+  const knop=fl.querySelector("button.pri"),meld=t=>$("lm").textContent=t;knop.disabled=true;meld("Opslaan…");
+  if(sel.some(x=>x.type==="nummer"&&x.cat&&!x.sheet)&&MAP.map.stand==="slot")await mapOpen("map");
+  if(sel.some(x=>x.bron)&&MAP.oefeningen.stand==="slot")await mapOpen("oefeningen");
+  const terug=t=>{knop.disabled=false;meld("Mislukt: "+t+". Je tekst blijft staan.")};
+  let id=edit;const mis=[];
+  try{
+    const r=edit?await sb.from("lessons").update({datum:d,notitie:n,volgende:v}).eq("id",edit):await sb.from("lessons").insert({student_id:s.id,datum:d,notitie:n,volgende:v}).select().single();
+    if(r.error)return terug(r.error.message);
+    if(!edit)id=r.data.id;
+    const oud=edit&&st.lessons.find(l=>l.id===edit);
+    if(p||(oud&&privTekst(oud))){const q=p?await sb.from("lesson_private").upsert({lesson_id:id,tekst:p}):await sb.from("lesson_private").delete().eq("lesson_id",id);
+      if(q.error)mis.push(`Privénotitie niet opgeslagen (${q.error.message}). De tekst was: ${p}`)}
+    fl.dataset.opslaan="1";conceptWis(s.id,edit);
+    if(oud){const weg=(oud.lesson_items||[]).filter(i=>!sel.some(x=>x.item===i.id)).map(i=>i.id);if(weg.length){const q=await sb.from("lesson_items").delete().in("id",weg);if(q.error)mis.push(q.error.message)}}
+    if(sel.some(x=>!x.item))meld("Nummers en oefeningen klaarzetten…");
+    mis.push(...await verwerkKeuzes(id,s.id,sel.filter(x=>!x.item)));
+  }catch(e){if(!fl.dataset.opslaan)return terug(e.message);mis.push(e.message)}
+  st.sel=[];st.edit=null;st.melding=mis.length?"De les is opgeslagen, maar niet alles lukte. "+mis.join(". "):"Les opgeslagen.";
+  await laadStudent();
+}
+
 function suggesties(text){
   const tw=new Set(words(text)),tc=compact(text),uit=[];
   const kand=[...st.exercises.map(e=>({type:"oefening",id:e.id,titel:e.naam})),...st.sheets.map(b=>({type:"bladmuziek",id:b.id,titel:b.titel}))];
   kand.forEach(k=>{
-    if(st.sel.some(x=>x.type===k.type&&x.id===k.id))return;
+    if(st.sel.some(x=>zelfde(x,k)||sleutel(x.titel)===sleutel(k.titel)))return;
     const w=words(k.titel);if(!w.length)return;const c=w.join("");
     let score=0;
     if(c.length>=4&&tc.includes(c))score=100;
@@ -279,8 +592,8 @@ function refreshChips(){
   sc.innerHTML=st.sel.map((x,i)=>`<button type="button" class="chip on" data-unsel="${i}" aria-label="Verwijder ${esc(x.titel)}">${esc(x.titel)} ×</button>`).join("");
   const t=suggesties(($("lesN").value||"")+" "+($("lesV").value||""));
   sg.innerHTML=t.length?`<span class="mut">Bedoel je: </span>`+t.map((x,i)=>`<button type="button" class="chip" data-sug="${i}">+ ${esc(x.titel)}</button>`).join(""):"";
-  sc.querySelectorAll("[data-unsel]").forEach(b=>b.onclick=()=>{st.sel.splice(+b.dataset.unsel,1);refreshChips()});
-  sg.querySelectorAll("[data-sug]").forEach(b=>b.onclick=()=>{const x=t[+b.dataset.sug];st.sel.push({type:x.type,id:x.id,titel:x.titel});refreshChips()});
+  sc.querySelectorAll("[data-unsel]").forEach(b=>b.onclick=()=>{st.sel.splice(+b.dataset.unsel,1);refreshChips();conceptBewaar()});
+  sg.querySelectorAll("[data-sug]").forEach(b=>b.onclick=()=>{const x=t[+b.dataset.sug];st.sel.push({type:x.type,id:x.id,titel:x.titel});refreshChips();conceptBewaar()});
 }
 
 /* ---- Nummers ---- */
@@ -295,7 +608,7 @@ function tNum(s){
 function songItem(x){
   const b=sheetOf(x.sheet_id);
   return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div>${esc(x.titel)}${x.aangedragen?` <span class="chip r">aangedragen</span>`:""}<div class="mut">${esc(x.artiest)}${x.link?` · ${songLink(x.link)}`:""}</div></div><button class="x" data-delsong="${x.id}" aria-label="Verwijder ${esc(x.titel)}">×</button></div>
-  <div class="row" style="margin-top:6px"><select data-song="${x.id}" aria-label="Status ${esc(x.titel)}">${SONGST.map(([a,l])=>`<option value="${a}" ${a===x.status?"selected":""}>${l}</option>`).join("")}</select>${b?`${fileLink(b.pad,b.url,"Bladmuziek")}<button class="sm" data-unsheet="${x.id}">Ontkoppel</button>`:`<button class="sm" data-addsheet="${x.id}">+ Bladmuziek</button>`}</div></div>`;
+  <div class="row" style="margin-top:6px"><select data-song="${x.id}" aria-label="Status ${esc(x.titel)}">${SONGST.map(([a,l])=>`<option value="${a}" ${a===x.status?"selected":""}>${l}</option>`).join("")}</select>${b?`${fileLink(b.pad,b.url,"Bladmuziek")}<button class="sm" data-unsheet="${x.id}">Ontkoppel</button>`:`${catVoorSong(x)?`<button class="sm pri" data-act="pdfdelen" data-id="${x.id}">Deel PDF</button>`:""}<button class="sm" data-addsheet="${x.id}">+ Bladmuziek</button>`}</div></div>`;
 }
 
 /* ---- Oefeningen ---- */
@@ -305,12 +618,10 @@ function tOef(s){
   const perCat=CATS.map(c=>{const a=st.exercises.filter(e=>e.cat===c);return a.length?`<span class="chip">${esc(c)} ${a.filter(e=>stOf(e.id)==="klaar").length}/${a.length}</span>`:""}).join("");
   const rq=st.requests.map(r=>`<div class="item"><div><b>${esc(r.students?.naam)}</b> vraagt <b>${esc(r.exercises?.naam)}</b> aan</div><div class="row"><button class="sm pri" data-geef="${r.id}">Geef vrij</button><button class="sm" data-nee="${r.id}">Niet nu</button></div></div>`).join("");
   return `${rq?`<div class="card hot"><h3>Verzoeken</h3>${rq}</div>`:""}
-  <div class="card"><h3>Oefening toevoegen</h3><p class="mut">Sleep één of meer bestanden (PDF of foto van handgeschreven werk). Elk bestand wordt een oefening in de gekozen categorie.</p>
-    <div class="grid2" style="margin-top:8px"><select id="upCat" aria-label="Categorie">${CATS.map(c=>`<option>${c}</option>`).join("")}</select><label class="drop" id="dropEx">Sleep bestanden hier of <u>kies bestanden</u><input type="file" accept="application/pdf,image/*" multiple id="fileEx" hidden></label></div>
-    <form id="fOefNaam" class="row" style="margin-top:10px"><input name="n" placeholder="Of alleen een naam, zonder bestand" aria-label="Naam oefening" style="flex:1"><button>Toevoegen</button></form><p id="upm" class="mut"></p></div>
+  ${oefToevoegen()}
   <div class="row" style="margin-bottom:8px">${["Alle",...CATS].map(c=>`<button class="chip ${st.cat===c?"on":""}" data-cat="${c}">${c}</button>`).join("")}</div>
   <p class="mut">${esc(s.naam)} heeft ${klaar} van ${st.exercises.length} oefeningen klaar. ${perCat}</p>
-  <div class="card">${lijst.map(e=>`<div class="item"><div>${esc(e.naam)}<div class="mut">${esc(e.cat)}</div></div><div class="row">${e.pad?fileLink(e.pad,null,"Bestand"):`<span class="mut">geen bestand</span>`}<select data-ex="${e.id}" aria-label="Status ${esc(e.naam)}">${ST.map(([k,l])=>`<option value="${k}" ${stOf(e.id)===k?"selected":""}>${l}</option>`).join("")}</select><button class="x" data-delex="${e.id}" aria-label="Verwijder ${esc(e.naam)} voor iedereen">×</button></div></div>`).join("")||`<p class="mut">Geen oefeningen in deze categorie.</p>`}</div>`;
+  <div class="card">${lijst.map(e=>`<div class="item"><div>${esc(e.naam)}<div class="mut">${esc(e.cat)}</div></div><div class="row">${e.pad?fileLink(e.pad,null,"Bestand"):`<span class="mut">geen bestand</span>`}<select data-ex="${e.id}" aria-label="Status ${esc(e.naam)}">${ST.map(([k,l])=>`<option value="${k}" ${stOf(e.id)===k?"selected":""}>${l}</option>`).join("")}</select><button class="x" data-act="delex" data-id="${e.id}" aria-label="Verwijder ${esc(e.naam)} voor iedereen">×</button></div></div>`).join("")||`<p class="mut">Geen oefeningen in deze categorie.</p>`}</div>`;
 }
 
 /* ---- Bladmuziek overzicht ---- */
@@ -324,8 +635,8 @@ function tBlad(s){
     <input id="zoek" placeholder="Zoek in bibliotheek" aria-label="Zoek in bibliotheek" style="margin:8px 0"><div id="bibList">${bibRows("")}</div></div>`;
 }
 function bibRows(q){
-  const l=st.sheets.filter(b=>norm(b.titel).includes(norm(q)));
-  return l.map(b=>`<div class="item"><div>${esc(b.titel)}</div><div class="row">${fileLink(b.pad,b.url,"Open")}<button class="x" data-delsheet="${b.id}" aria-label="Verwijder ${esc(b.titel)}">×</button></div></div>`).join("")||`<p class="mut">${st.sheets.length?"Niets gevonden.":"Nog leeg."}</p>`;
+  const l=st.sheets.filter(b=>past(q,b.titel));
+  return l.map(b=>`<div class="item"><div>${esc(b.titel)}</div><div class="row">${fileLink(b.pad,b.url,"Open")}${versieKnop("map",b.id)}<button class="x" data-delsheet="${b.id}" aria-label="Verwijder ${esc(b.titel)}">×</button></div></div>`).join("")||`<p class="mut">${st.sheets.length?"Niets gevonden.":"Nog leeg."}</p>`;
 }
 
 /* ---- Contact ---- */
@@ -350,59 +661,43 @@ async function voegOefeningenToe(files,cat,meld){
   let n=0;
   for(const f of lijst){
     try{meld(`Uploaden ${n+1} van ${lijst.length}: ${f.name}`);const pad=await uploadFile(f);
-      const {error}=await sb.from("exercises").insert({naam:niceName(f.name),cat,pad});if(error)throw error;n++}
+      const {error}=await sb.from("exercises").insert({naam:niceName(f.name),cat,pad,bron_mod:f.lastModified||null});if(error)throw error;n++}
     catch(e){meld("Mislukt bij "+f.name+": "+e.message);return n}
   }
   meld(n+" toegevoegd");return n;
 }
 
+
 /* ---- Dialoog: bladmuziek zoeken, uploaden of link ---- */
-function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open("llv-docent",1);r.onupgradeneeded=()=>r.result.createObjectStore("h");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
-async function idbGet(k){const d=await idbOpen();if(!d)return null;return new Promise(res=>{const q=d.transaction("h").objectStore("h").get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})}
-async function idbPut(k,v){const d=await idbOpen();if(!d)return;try{d.transaction("h","readwrite").objectStore("h").put(v,k)}catch(e){}}
-async function walk(dir,pre,out,re){for await(const [name,hd] of dir.entries()){if(hd.kind==="directory")await walk(hd,pre+name+"/",out,re);else if((re||/\.pdf$/i).test(name))out.push({name,rel:pre,handle:hd})}}
-/* Map koppelen. key = opslagnaam, kies = altijd de mapkiezer tonen (andere map), re = bestandstypen. Geeft een lijst of null (browser kan het niet). */
-async function laadMap(key,kies,re){
-  key=key||"map";
-  if(!window.showDirectoryPicker)return null;
-  let hd=kies?null:await idbGet(key);
-  if(hd){try{if((await hd.queryPermission({mode:"read"}))!=="granted"&&(await hd.requestPermission({mode:"read"}))!=="granted")hd=null}catch(e){hd=null}}
-  if(!hd){hd=await window.showDirectoryPicker({id:key==="map"?"bladmuziek":key,mode:"read"});await idbPut(key,hd)}
-  const out=[];await walk(hd,"",out,re);return out;
-}
 function sheetDlg(startQuery,onPick){
   const d=dlg;
   d.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Bladmuziek koppelen</h3><button id="x">Sluiten</button></div>
-  <p class="mut" style="margin-top:12px">Vanaf je computer</p><label class="drop" id="sDrop">Sleep een PDF hier of <u>kies een bestand</u><input type="file" accept="application/pdf,image/*" id="sFile" hidden></label>
-  <p class="mut" style="margin-top:14px">Uit je bibliotheek of bladmuziekmap</p><input id="sQ" value="${esc(startQuery||"")}" aria-label="Zoek bladmuziek">
-  <div id="sRes"></div><div class="row"><button id="sDir" class="sm">${st.folder.length?`Andere map kiezen (${st.folder.length} PDF's)`:"Koppel bladmuziekmap"}</button><button id="sScan" class="sm" ${st.folder.length?"":"hidden"}>Opnieuw inlezen</button><input type="file" id="sDirIn" webkitdirectory multiple hidden><span id="sMsg" class="mut"></span></div>
+  <div class="map" data-map="map" style="margin-top:12px">${mapBalk("map")}</div>
+  <input id="sQ" type="search" value="${esc(startQuery||"")}" placeholder="Zoek op titel of artiest" aria-label="Zoek bladmuziek">
+  <div id="sRes"></div><p id="sMsg" class="mut"></p>
+  <label class="drop" id="sDrop">Of sleep een PDF hier of <u>kies een bestand</u><input type="file" accept="application/pdf,image/*" id="sFile" hidden></label>
   <p class="mut" style="margin-top:14px">Of een link (Drive, Dropbox)</p><form id="sLink" class="row"><input name="u" type="url" placeholder="https://" aria-label="Link" style="flex:1"><button class="pri">Koppel link</button></form>`;
   const msg=t=>$("sMsg").textContent=t;
   const klaar=b=>{d.close();onPick(b)};
-  const maakSheet=async(titel,pad,url)=>{const {data,error}=await sb.from("sheets").insert({titel,pad:pad||null,url:url||null}).select().single();if(error){msg("Mislukt: "+error.message);return}st.sheets.push(data);klaar(data)};
-  const vanBestand=async f=>{if(!f)return;msg("Uploaden…");try{const pad=await uploadFile(f);await maakSheet(niceName(f.name),pad)}catch(e){msg("Mislukt: "+e.message)}};
+  const maakSheet=async(titel,pad,url,mod)=>{const {data,error}=await sb.from("sheets").insert({titel,pad:pad||null,url:url||null,bron_mod:mod||null}).select().single();if(error){msg("Mislukt: "+error.message);return}st.sheets.push(data);klaar(data)};
+  const vanBestand=async f=>{if(!f)return;msg("Uploaden…");try{const pad=await uploadFile(f);await maakSheet(niceName(f.name),pad,null,f.lastModified)}catch(e){msg("Mislukt: "+e.message)}};
   const zoek=()=>{
-    const t=norm($("sQ").value);
-    const lib=st.sheets.filter(b=>norm(b.titel).includes(t)).map(b=>({n:b.titel,sub:"bibliotheek",go:()=>klaar(b)}));
-    const map=st.folder.filter(f=>norm(f.name).includes(t)&&!st.sheets.some(b=>norm(b.titel)===norm(niceName(f.name)))).map(f=>({n:f.name,sub:"uit je map, wordt geüpload",go:async()=>{msg("Uploaden…");try{const file=await f.handle.getFile();await vanBestand(file)}catch(e){msg("Mislukt: "+e.message)}}}));
-    const alles=[...lib,...map].slice(0,8);
+    const lib=st.sheets.map(b=>({n:b.titel,sub:"staat online",go:()=>klaar(b)})),er=new Set(st.sheets.map(b=>sleutel(b.titel)));
+    const map=st.catalog.filter(c=>!er.has(sleutel(c.naam))).map(c=>({n:c.naam,sub:"uit je map",go:async()=>{msg("Uploaden…");try{await mapOpen("map");const s=await sheetVoor(c);s?klaar(s):msg("Bestand niet gevonden. Open eerst je map hierboven.")}catch(e){msg("Mislukt: "+e.message)}}}));
+    const alles=zoekLijst($("sQ").value,[...lib,...map],x=>x.n,true).slice(0,8);
     $("sRes").innerHTML=alles.map((r,i)=>`<div class="item"><div>${esc(r.n)}<div class="mut">${r.sub}</div></div><button data-i="${i}">Koppel</button></div>`).join("")||`<p class="mut">Niets gevonden.</p>`;
     $("sRes").querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>alles[+b.dataset.i].go());
   };
   $("sQ").oninput=zoek;zoek();
-  const z=$("sDrop"),f=$("sFile");
-  f.onchange=()=>vanBestand(f.files[0]);
-  z.ondragover=e=>{e.preventDefault();z.classList.add("on")};z.ondragleave=()=>z.classList.remove("on");
-  z.ondrop=e=>{e.preventDefault();z.classList.remove("on");vanBestand(e.dataTransfer.files[0])};
-  $("sDir").onclick=async()=>{
-    try{const r=await laadMap("map",st.folder.length>0);if(r){st.folder=r;msg("");$("sDir").textContent=`Andere map kiezen (${st.folder.length} PDF's)`;$("sScan").hidden=false;zoek();return}}catch(e){if(e.name==="AbortError")return;return msg("Mislukt: "+e.message)}
-    $("sDirIn").click();
-  };
-  $("sScan").onclick=async()=>{try{const r=await laadMap("map",false);if(r){st.folder=r;$("sDir").textContent=`Andere map kiezen (${st.folder.length} PDF's)`;msg("Opnieuw ingelezen");zoek()}}catch(e){msg("Mislukt: "+e.message)}};
-  $("sDirIn").onchange=e=>{st.folder=[...e.target.files].filter(x=>/\.pdf$/i.test(x.name)).map(x=>({name:x.name,handle:{getFile:async()=>x}}));$("sDir").textContent=`Andere map kiezen (${st.folder.length} PDF's)`;zoek()};
+  dropzone($("sDrop"),$("sFile"),f=>vanBestand(f[0]));
   $("sLink").onsubmit=e=>{e.preventDefault();const u=e.target.elements.u.value.trim();if(!okUrl(u))return msg("Gebruik een link die met https:// begint");maakSheet(startQuery||"Bladmuziek",null,u)};
   $("x").onclick=()=>d.close();
   d.showModal();
+}
+function dropzone(z,inp,fn){
+  inp.onchange=()=>{const l=[...inp.files];inp.value="";if(l.length)fn(l)};
+  z.ondragover=e=>{e.preventDefault();z.classList.add("on")};z.ondragleave=()=>z.classList.remove("on");
+  z.ondrop=e=>{e.preventDefault();z.classList.remove("on");if(e.dataTransfer.files.length)fn([...e.dataTransfer.files])};
 }
 
 /* ---- Binden ---- */
@@ -415,36 +710,33 @@ function bindDocent(){
   q("[data-tab]").forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;renderDocent()});
   $("fNieuw").onsubmit=async e=>{e.preventDefault();const n=e.target.elements.n.value.trim();if(!n)return;
     const {data,error}=await sb.from("students").insert({naam:n}).select().single();
-    if(error)return alert(error.message);st.cur=data.id;st.view="leerling";st.tab="contact";await laadAlles()};
+    if(error)return alert(error.message);st.cur=data.id;st.view="leerling";st.tab="contact";st.edit=null;await laadAlles()};
   if(st.view==="alles")return bindAlles();
   if(!s)return;
   $("share").onclick=shareDlg;
   /* lessen */
   const fl=$("fLes");if(fl){
-    refreshChips();$("lesN").oninput=refreshChips;$("lesV").oninput=refreshChips;
-    $("zoekBlad").onclick=()=>sheetDlg("",b=>{st.sel.push({type:"bladmuziek",id:b.id,titel:b.titel});refreshChips()});
-    fl.onsubmit=async e=>{e.preventDefault();
-      const el=fl.elements,n=el.n.value.trim(),v=el.v.value.trim(),p=el.p.value.trim();if(!n&&!v&&!p&&!st.sel.length)return;
-      $("lm").textContent="Opslaan…";
-      const {data,error}=await sb.from("lessons").insert({student_id:s.id,datum:el.d.value||today(),notitie:n,volgende:v}).select().single();
-      if(error)return $("lm").textContent="Mislukt: "+error.message;
-      if(p){const r=await sb.from("lesson_private").insert({lesson_id:data.id,tekst:p});if(r.error)alert("Les is opgeslagen, maar de privénotitie niet: "+r.error.message)}
-      if(st.sel.length){const r=await sb.from("lesson_items").insert(st.sel.map(x=>x.type==="oefening"?{lesson_id:data.id,exercise_id:x.id}:{lesson_id:data.id,sheet_id:x.id}));if(r.error)alert("Les is opgeslagen, maar de koppelingen niet: "+r.error.message)}
-      st.sel=[];await laadStudent()};
+    refreshChips();kiezer($("lesN"),$("pickN"));kiezer($("lesV"),$("pickV"));fl.oninput=()=>{refreshChips();conceptBewaar()};
+    const ex=$("edX");if(ex)ex.onclick=()=>{conceptWis(s.id,st.edit);st.edit=null;renderDocent()};
+    $("zoekBlad").onclick=()=>sheetDlg("",b=>{st.sel.push({type:"bladmuziek",id:b.id,titel:b.titel});refreshChips();conceptBewaar()});
+    fl.onsubmit=e=>{e.preventDefault();lesOpslaan(fl,s)};
   }
+  q("[data-edl]").forEach(b=>b.onclick=()=>{st.edit=b.dataset.edl;renderDocent();$("fLes").scrollIntoView({block:"start"});$("lesN").focus({preventScroll:true})});
   q("[data-dell]").forEach(b=>b.onclick=async()=>{if(b.textContent!=="Zeker? Dit kan niet terug"){b.textContent="Zeker? Dit kan niet terug";setTimeout(()=>{if(b.isConnected)b.textContent="Verwijderen"},4000);return}
-    const {error}=await sb.from("lessons").delete().eq("id",b.dataset.dell);if(error)return alert(error.message);await laadStudent()});
+    const {error}=await sb.from("lessons").delete().eq("id",b.dataset.dell);if(error)return alert(error.message);conceptWis(s.id,b.dataset.dell);await laadStudent()});
   /* nummers */
   const fso=$("fSong");if(fso)fso.onsubmit=async e=>{e.preventDefault();const l=fso.elements.l.value.trim();
     if(l&&!okUrl(l))return alert("Gebruik een link die met https:// begint");
     const {error}=await sb.from("songs").insert({student_id:s.id,titel:fso.elements.t.value.trim(),artiest:fso.elements.a.value.trim(),link:l||null,status:fso.elements.st.value});
     if(error)return alert(error.message);await laadStudent()};
-  q("[data-song]").forEach(x=>x.onchange=async()=>{const {error}=await sb.from("songs").update({status:x.value,aangedragen:false}).eq("id",x.dataset.song);if(error)alert(error.message);await laadStudent()});
+  q("[data-song]").forEach(x=>x.onchange=async()=>{const {error}=await sb.from("songs").update({status:x.value,aangedragen:false}).eq("id",x.dataset.song);if(error)alert(error.message);
+    /* gaat een gekozen nummer van start, dan de PDF meteen meegeven */
+    const so=st.songs.find(y=>y.id===x.dataset.song);if(x.value!=="wens"&&so&&!so.sheet_id&&so.catalog_id)await pdfDelen(so,true);await laadStudent()});
   q("[data-delsong]").forEach(b=>b.onclick=async()=>{if(b.textContent!=="Zeker?"){b.textContent="Zeker?";b.style.width="auto";setTimeout(()=>{if(b.isConnected){b.textContent="×";b.style.width=""}},3000);return}
     const {error}=await sb.from("songs").delete().eq("id",b.dataset.delsong);if(error)alert(error.message);await laadStudent()});
   q("[data-unsheet]").forEach(b=>b.onclick=async()=>{await sb.from("songs").update({sheet_id:null}).eq("id",b.dataset.unsheet);await laadStudent()});
   q("[data-addsheet]").forEach(b=>b.onclick=()=>{const so=st.songs.find(y=>y.id===b.dataset.addsheet);
-    sheetDlg(so.titel,async sh=>{const {error}=await sb.from("songs").update({sheet_id:sh.id}).eq("id",so.id);if(error)alert(error.message);await laadStudent()})});
+    sheetDlg([so.artiest,so.titel].filter(Boolean).join(" "),async sh=>{const {error}=await sb.from("songs").update({sheet_id:sh.id}).eq("id",so.id);if(error)alert(error.message);await laadStudent()})});
   /* oefeningen */
   q("[data-ex]").forEach(x=>x.onchange=async()=>{
     const r=x.value==="vergrendeld"?await sb.from("exercise_status").delete().eq("student_id",s.id).eq("exercise_id",x.dataset.ex)
@@ -468,59 +760,55 @@ function bindDocent(){
   const ar=$("arch");if(ar)ar.onclick=async()=>{if(ar.textContent!=="Zeker?"){ar.textContent="Zeker?";return}
     await sb.from("students").update({actief:false}).eq("id",s.id);st.cur=null;await laadAlles()};
 }
+
+async function pdfDelen(so,stil){
+  const c=catVoorSong(so);if(!c)return;
+  try{await mapOpen("map");const sh=await sheetVoor(c);
+    if(!sh){if(!stil)alert("Bestand niet gevonden. Open of kies eerst je map bij Alle nummers en oefeningen.");return}
+    const {error}=await sb.from("songs").update({sheet_id:sh.id,catalog_id:c.id}).eq("id",so.id);if(error)throw error;
+  }catch(e){alert("PDF delen mislukt: "+e.message)}
+}
+function bindExCat(){
+  document.querySelectorAll("[data-excat]").forEach(x=>x.onchange=async()=>{const {error}=await sb.from("exercises").update({cat:x.value}).eq("id",x.dataset.excat);if(error)alert(error.message);else exOf(x.dataset.excat).cat=x.value;verversAlles()});
+}
 function bindOef(){
-  const q=s=>document.querySelectorAll(s);
-  q("[data-cat]").forEach(b=>b.onclick=()=>{st.cat=b.dataset.cat;renderDocent()});
-  q("[data-delex]").forEach(b=>b.onclick=async()=>{if(b.textContent!=="Zeker?"){b.textContent="Zeker?";b.style.width="auto";setTimeout(()=>{if(b.isConnected){b.textContent="×";b.style.width=""}},3000);return}
-    const e=exOf(b.dataset.delex);const {error}=await sb.from("exercises").delete().eq("id",b.dataset.delex);if(error)return alert(error.message);
-    if(e?.pad)await sb.storage.from("pdf").remove([e.pad]);await laadAlles()});
-  const zEx=$("dropEx");if(zEx){
-    const run=async files=>{const n=await voegOefeningenToe(files,$("upCat").value,t=>$("upm").textContent=t);if(n)await laadAlles()};
-    $("fileEx").onchange=e=>run(e.target.files);
-    zEx.ondragover=e=>{e.preventDefault();zEx.classList.add("on")};zEx.ondragleave=()=>zEx.classList.remove("on");
-    zEx.ondrop=e=>{e.preventDefault();zEx.classList.remove("on");run(e.dataTransfer.files)};
-    $("fOefNaam").onsubmit=async e=>{e.preventDefault();const n=e.target.elements.n.value.trim();if(!n)return;
-      const {error}=await sb.from("exercises").insert({naam:n,cat:$("upCat").value});if(error)return alert(error.message);await laadAlles()};
-  }
-}
-const OEFRE=/\.(pdf|jpe?g|png|webp)$/i;
-function bindMapOef(){
-  if(!$("oBtn"))return;
-  const msg=t=>$("oMsg").textContent=t;
-  const catVoor=f=>{const top=norm((f.rel||"").split("/")[0]);return CATS.find(c=>norm(c)===top)||$("upCat").value};
-  let zicht=[],nieuw=[];
-  const toon=()=>{
-    const q=norm($("oZoek").value);
-    nieuw=st.folderOef.filter(f=>!st.exercises.some(e=>norm(e.naam)===norm(niceName(f.name))));
-    zicht=nieuw.filter(f=>norm(f.name).includes(q)).slice(0,30);
-    $("oLijst").innerHTML=(st.folderOef.length?`<p class="mut">${nieuw.length} nieuw, ${st.folderOef.length-nieuw.length} staat al in je lijst.</p>`:"")
-      +zicht.map((f,i)=>`<div class="item"><div>${esc(f.name)}<div class="mut">${esc(f.rel||"")}</div></div><div class="row"><select data-ocat="${i}" aria-label="Categorie ${esc(f.name)}">${CATS.map(c=>`<option ${c===catVoor(f)?"selected":""}>${c}</option>`).join("")}</select><button class="sm" data-oadd="${i}">Toevoegen</button></div></div>`).join("")
-      +(nieuw.length>1?`<div class="row" style="margin-top:8px"><button class="sm" id="oAll">Alle ${nieuw.length} nieuwe toevoegen</button></div>`:"");
-    document.querySelectorAll("[data-oadd]").forEach(b=>b.onclick=async()=>{
-      const f=zicht[+b.dataset.oadd],cat=document.querySelector(`[data-ocat="${b.dataset.oadd}"]`).value;
-      msg("Uploaden…");try{await voegMapBestandToe(f,cat);await laadAlles()}catch(e){msg("Mislukt: "+e.message)}});
-    const all=$("oAll");if(all)all.onclick=async()=>{
-      if(all.textContent.indexOf("Zeker")<0){all.textContent=`Zeker? ${nieuw.length} bestanden uploaden`;setTimeout(()=>{if(all.isConnected)all.textContent=`Alle ${nieuw.length} nieuwe toevoegen`},4000);return}
-      let n=0;for(const f of nieuw){try{msg(`Uploaden ${n+1} van ${nieuw.length}: ${f.name}`);await voegMapBestandToe(f,catVoor(f));n++}catch(e){msg("Mislukt bij "+f.name+": "+e.message);break}}
-      await laadAlles()};
-  };
-  const zet=r=>{st.folderOef=r;$("oBtn").textContent=`Andere map kiezen (${r.length} bestanden)`;$("oScan").hidden=false;toon()};
-  $("oBtn").onclick=async()=>{
-    try{const r=await laadMap("oefeningen",st.folderOef.length>0,OEFRE);if(r){msg("");zet(r);return}}catch(e){if(e.name==="AbortError")return;return msg("Mislukt: "+e.message)}
-    $("oDirIn").click()};
-  $("oScan").onclick=async()=>{try{const r=await laadMap("oefeningen",false,OEFRE);if(r){zet(r);msg("Opnieuw ingelezen")}}catch(e){msg("Mislukt: "+e.message)}};
-  $("oDirIn").onchange=e=>zet([...e.target.files].filter(x=>OEFRE.test(x.name)).map(x=>{const parts=(x.webkitRelativePath||"").split("/");return {name:x.name,rel:parts.length>2?parts.slice(1,-1).join("/")+"/":"",handle:{getFile:async()=>x}}}));
-  $("oZoek").oninput=toon;toon();
-}
-async function voegMapBestandToe(f,cat){
-  const file=await f.handle.getFile();const pad=await uploadFile(file);
-  const {error}=await sb.from("exercises").insert({naam:niceName(f.name),cat,pad});if(error)throw error;
+  document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{st.cat=b.dataset.cat;renderDocent()});
+  const zEx=$("dropEx");if(!zEx)return;
+  const cat=()=>{const c=$("upCat").value;if(!c){$("upm").innerHTML=`<span class="err">Kies eerst een categorie.</span>`;$("upCat").focus()}return c};
+  dropzone(zEx,$("fileEx"),async files=>{const c=cat();if(!c)return;let laatste="";const n=await voegOefeningenToe(files,c,t=>{laatste=t;$("upm").textContent=t});
+    if(n){await laadAlles();if($("upm"))$("upm").textContent=laatste}});
+  $("fOefNaam").onsubmit=async e=>{e.preventDefault();const n=e.target.elements.n.value.trim(),c=n&&cat();if(!c)return;
+    const {error}=await sb.from("exercises").insert({naam:n,cat:c});if(error)return alert(error.message);await laadAlles()};
 }
 function bindAlles(){
-  document.querySelectorAll("[data-atab]").forEach(b=>b.onclick=()=>{st.atab=b.dataset.atab;renderDocent()});
-  bindOef();bindMapOef();
-  const z=$("aZoek");if(z)z.oninput=()=>{$("aLijst").innerHTML=st.atab==="num"?rijenNum(z.value):rijenOef(z.value);bindOef()};
+  document.querySelectorAll("[data-atab]").forEach(b=>b.onclick=()=>{st.atab=b.dataset.atab;st.aMax=60;renderDocent()});
+  bindOef();bindExCat();if($("oLijst"))toonOefMap();
+  $("aZoek").oninput=()=>{st.aMax=60;verversAlles()};
+  if($("dropNum"))dropzone($("dropNum"),$("fileNum"),f=>{if(!/\.(pdf|jpe?g|png|webp)$/i.test(f[0].name))return $("nMsg").textContent="Dit bestandstype kan niet. Gebruik een PDF of foto.";geefDlg({titel:niceName(f[0].name),artiest:"",file:f[0]})});
 }
+/* Tweede klik ter bevestiging */
+function zeker(b,tekst){if(b.dataset.zeker)return true;const oud=b.textContent;b.dataset.zeker="1";b.textContent=tekst;b.style.width="auto";setTimeout(()=>{if(b.isConnected){delete b.dataset.zeker;b.textContent=oud;b.style.width=""}},4000);return false}
+const ACT={
+  mapkies:b=>mapKies(b.dataset.id),mapopen:b=>mapOpen(b.dataset.id),maplees:b=>mapLees(b.dataset.id),titelsweg:()=>mapLees("map",true),
+  maptab:async b=>{const key=b.dataset.id==="num"?"map":"oefeningen",vraag=MAP[key].stand==="slot"?mapOpen(key):null;st.view="alles";st.atab=b.dataset.id;await laadBib();renderDocent();await vraag},
+  ameer:()=>{st.aMax+=100;verversAlles()},
+  geef:b=>geefDlg(numNu[+b.dataset.id]),
+  zicht:async b=>{const c=st.catalog.find(x=>x.id===b.dataset.id),{error}=await sb.from("catalog").update({zichtbaar:!c.zichtbaar}).eq("id",c.id);if(error)return alert(error.message);c.zichtbaar=!c.zichtbaar;verversAlles()},
+  pdfdelen:async b=>{b.disabled=true;b.textContent="Bezig…";await pdfDelen(st.songs.find(x=>x.id===b.dataset.id));await laadStudent()},
+  nieuwer:async b=>{const m=MAP[b.dataset.soort],f=m.nieuwer.get(b.dataset.id);b.disabled=true;b.textContent="Bezig…";
+    try{await vervang(b.dataset.soort==="map"?"sheets":"exercises",b.dataset.id,await f.handle.getFile())}catch(e){alert("Mislukt: "+e.message)}
+    st.view==="alles"?verversAlles():renderDocent()},
+  vervang:b=>{const i=document.createElement("input");i.type="file";i.accept="application/pdf,image/*";i.onchange=async()=>{if(!i.files[0])return;b.disabled=true;b.textContent="Bezig…";
+    try{await vervang(b.dataset.soort==="map"?"sheets":"exercises",b.dataset.id,i.files[0])}catch(e){alert("Mislukt: "+e.message)}
+    st.view==="alles"?verversAlles():renderDocent()};i.click()},
+  delex:async b=>{if(!zeker(b,"Zeker?"))return;const e=exOf(b.dataset.id),{error}=await sb.from("exercises").delete().eq("id",b.dataset.id);if(error)return alert(error.message);
+    if(e?.pad)await sb.storage.from("pdf").remove([e.pad]);await laadAlles()},
+  oefall:async b=>{const l=nieuweOef().filter(f=>oefCat(f));if(!zeker(b,`Zeker? ${l.length} uploaden`))return;b.disabled=true;let n=0,fout="";
+    for(const f of l){$("oMsg")&&($("oMsg").textContent=`Uploaden ${n+1} van ${l.length}: ${f.name}`);try{await voegOefUitMap(f,oefCat(f));n++}catch(e){fout=` Mislukt bij ${f.name}: ${e.message}`;break}}
+    await laadAlles();if($("oMsg"))$("oMsg").textContent=n+" toegevoegd."+fout}
+};
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-act]");if(b&&!TOKEN&&ACT[b.dataset.act])ACT[b.dataset.act](b)});
+
 function bindBib(){
   document.querySelectorAll("[data-delsheet]").forEach(b=>b.onclick=async()=>{if(b.textContent!=="Zeker?"){b.textContent="Zeker?";b.style.width="auto";setTimeout(()=>{if(b.isConnected){b.textContent="×";b.style.width=""}},3000);return}
     const sh=sheetOf(b.dataset.delsheet);const {error}=await sb.from("sheets").delete().eq("id",b.dataset.delsheet);if(error)return alert(error.message);
@@ -566,7 +854,7 @@ document.addEventListener("click",async e=>{
 });
 
 /* ---- Start ---- */
-sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_IN"&&!/^#\/l\//.test(location.hash)&&!st.students.length)docentStart()});
+sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_IN"&&!/^#\/l\//.test(location.hash)&&!st.students.length&&!app.querySelector(".docent"))docentStart()});
 window.addEventListener("hashchange",()=>location.reload());
 const m=location.hash.match(/^#\/l\/([A-Za-z0-9]{20,})$/);
 if(m)leerlingPagina(m[1]);else docentStart();
